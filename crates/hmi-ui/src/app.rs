@@ -229,11 +229,9 @@ pub fn App() -> Element {
                 }
             }
 
-            div {
-                key: "{active_screen_id}",
-                class: if run_mode { "left-slot is-empty" } else { "left-slot" },
+            div { class: if run_mode { "left-slot is-empty" } else { "left-slot" },
                 if !run_mode {
-                    LeftPanel {}
+                    LeftPanel { key: "{active_screen_id}" }
                 }
             }
 
@@ -317,11 +315,9 @@ pub fn App() -> Element {
                 }
             }
 
-            div {
-                key: "{active_screen_id}",
-                class: if run_mode { "right-slot is-empty" } else { "right-slot" },
+            div { class: if run_mode { "right-slot is-empty" } else { "right-slot" },
                 if !run_mode {
-                    Inspector {}
+                    Inspector { key: "{active_screen_id}" }
                 }
             }
 
