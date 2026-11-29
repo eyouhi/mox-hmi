@@ -541,14 +541,8 @@ pub fn pointer_over_canvas(position: Vec2) -> bool {
     {
         web_sys::window()
             .and_then(|window| window.document())
-            .and_then(|document| document.get_element_by_id("bevy-canvas"))
-            .is_some_and(|element| {
-                let rect = element.get_bounding_client_rect();
-                position.x >= 0.0
-                    && position.y >= 0.0
-                    && position.x <= rect.width() as f32
-                    && position.y <= rect.height() as f32
-            })
+            .and_then(|document| document.element_from_point(position.x, position.y))
+            .is_some_and(|element| element.id() == "bevy-canvas")
     }
 }
 

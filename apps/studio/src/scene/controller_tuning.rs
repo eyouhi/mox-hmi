@@ -346,7 +346,8 @@ fn tuning_params_2d(node: &UiNode) -> Vec<TuningParam> {
         Widget2D::ValueCard { .. }
         | Widget2D::StatusLamp { .. }
         | Widget2D::Button { .. }
-        | Widget2D::EquipmentSymbol { .. } => {}
+        | Widget2D::EquipmentSymbol { .. }
+        | Widget2D::Backdrop { .. } => {}
     }
     params
 }

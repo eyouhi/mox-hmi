@@ -9,5 +9,6 @@ pub mod guide;
 pub mod inspector;
 pub mod left_panel;
 pub mod runtime;
+pub mod station_tools;
 pub mod status_bar;
 pub mod topbar;

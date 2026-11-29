@@ -26,6 +26,7 @@ Shortcuts do not run while a text field, textarea, select, or contenteditable el
 - `Cmd/Ctrl+A` selects all visible nodes.
 - The last selected node is the primary node used by the single-node inspector.
 - The tree highlights the full selection.
+- The tree scrolls the primary selected node into view when selection changes.
 - Undo, deletion, and screen changes remove stale selected IDs.
 - Hovering an unselected node or device draws a weak multi-pass glow around its bounds so sparse geometry remains discoverable.
 

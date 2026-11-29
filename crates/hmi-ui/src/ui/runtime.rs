@@ -44,6 +44,30 @@ pub fn RuntimeTopbar() -> Element {
     let active_id = bridge::active_screen().unwrap_or_else(|| project.startup_screen.clone());
     let screen_2d = project.screens.iter().find(|screen| screen.is_two_d());
     let screen_3d = project.screens.iter().find(|screen| !screen.is_two_d());
+    let screen_count = project.screens.len();
+    let active_index = project
+        .screens
+        .iter()
+        .position(|screen| screen.id() == active_id);
+    let active_page_number = active_index.map_or(0, |index| index + 1);
+    let active_screen_name = active_index
+        .and_then(|index| project.screens.get(index))
+        .map(|screen| screen.name().to_string())
+        .unwrap_or_else(|| "未选择画面".to_string());
+    let (previous_screen_id, next_screen_id) = if screen_count > 1 {
+        active_index.map_or((None, None), |index| {
+            (
+                Some(
+                    project.screens[(index + screen_count - 1) % screen_count]
+                        .id()
+                        .to_string(),
+                ),
+                Some(project.screens[(index + 1) % screen_count].id().to_string()),
+            )
+        })
+    } else {
+        (None, None)
+    };
     let fan_running = snapshot
         .get("bas.supply_fan.run")
         .and_then(TagValue::as_bool)
@@ -77,6 +101,58 @@ pub fn RuntimeTopbar() -> Element {
                 }
             }
             div { class: "runtime-clock", aria_label: "当前时间", "{clock()}" }
+            div {
+                class: "runtime-page-picker",
+                role: "group",
+                aria_label: "运行画面步进",
+                span { class: "runtime-page-picker-label", aria_hidden: "true", "画面" }
+                div { class: "runtime-screen-stepper",
+                    button {
+                        class: "runtime-page-step",
+                        r#type: "button",
+                        "data-testid": "run-screen-prev",
+                        aria_label: "上一页画面",
+                        title: "上一页画面",
+                        disabled: previous_screen_id.is_none(),
+                        onclick: {
+                            let screen_id = previous_screen_id.clone();
+                            move |_| {
+                                if let Some(screen_id) = screen_id.as_deref() {
+                                    bridge::select_screen(screen_id);
+                                    bridge::select_node(None);
+                                }
+                            }
+                        },
+                        "‹ 上一页"
+                    }
+                    div {
+                        class: "runtime-screen-current",
+                        "data-testid": "run-screen-current",
+                        aria_live: "polite",
+                        aria_atomic: "true",
+                        span { class: "runtime-screen-count", "{active_page_number:02} / {screen_count:02}" }
+                        strong { class: "runtime-screen-name", title: "{active_screen_name}", "{active_screen_name}" }
+                    }
+                    button {
+                        class: "runtime-page-step",
+                        r#type: "button",
+                        "data-testid": "run-screen-next",
+                        aria_label: "下一页画面",
+                        title: "下一页画面",
+                        disabled: next_screen_id.is_none(),
+                        onclick: {
+                            let screen_id = next_screen_id.clone();
+                            move |_| {
+                                if let Some(screen_id) = screen_id.as_deref() {
+                                    bridge::select_screen(screen_id);
+                                    bridge::select_node(None);
+                                }
+                            }
+                        },
+                        "下一页 ›"
+                    }
+                }
+            }
             nav { class: "runtime-nav", aria_label: "运行画面切换",
                 if let Some(screen) = screen_2d {
                     button {

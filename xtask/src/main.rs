@@ -862,7 +862,7 @@ fn print_help() {
          cargo x bundle                 生成 dist/ 下的 DMG 与 Fullstack 运行器目录\n\n\
          cargo x verify                 格式、测试、WASM 和两套浏览器验收\n  \
          cargo x verify --quick         跳过浏览器验收的快速检查\n\n  \
-         cargo x e2e                    用快速 debug 构建运行 21 条浏览器交互验收\n  \
+         cargo x e2e                    用快速 debug 构建运行 22 条浏览器交互验收\n  \
          cargo x e2e --release          用 release 构建运行浏览器交互验收\n  \
          cargo x control-e2e            用快速 debug 构建运行 MCP 控制隧道验收\n  \
          cargo x control-e2e --release  用 release 构建运行控制隧道验收\n\n  \

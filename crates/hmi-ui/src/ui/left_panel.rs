@@ -2,11 +2,14 @@ use super::common::{
     execute_command, focus_canvas, format_hmi_error, report_error, sanitize_test_id,
 };
 use crate::bridge;
+use dioxus::html::geometry::PixelsVector2D;
+use dioxus::html::{MountedData, ScrollBehavior};
 use dioxus::prelude::*;
 use hmi_core::{
     Binding, BindingMapping, BindingTarget, EditorCommand, ProjectDocument, Screen, SimulatorKind,
     TagDefinition, TagValue, TagValueType,
 };
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 #[component]
 pub fn LeftPanel() -> Element {
@@ -32,6 +35,9 @@ fn ScreenTree() -> Element {
     let mut renaming = use_signal(|| false);
     let mut name_draft = use_signal(String::new);
     let mut creating_screen = use_signal(|| false);
+    let mut list_mounted = use_signal(|| None::<Rc<MountedData>>);
+    let row_mounted = use_hook(|| Rc::new(RefCell::new(HashMap::<String, Rc<MountedData>>::new())));
+    let last_revealed = use_hook(|| Rc::new(RefCell::new(None::<String>)));
     let active_screen = project.screen(&active_id).cloned();
     let active_name = active_screen
         .as_ref()
@@ -48,6 +54,25 @@ fn ScreenTree() -> Element {
             .collect(),
         None => Vec::new(),
     };
+
+    let effect_rows = Rc::clone(&row_mounted);
+    use_effect(move || {
+        let Some(selected) = bridge::SELECTED_NODE() else {
+            *last_revealed.borrow_mut() = None;
+            return;
+        };
+        let Some(container) = list_mounted.read().clone() else {
+            return;
+        };
+        let Some(row) = effect_rows.borrow().get(&selected).cloned() else {
+            return;
+        };
+        if last_revealed.borrow().as_deref() == Some(selected.as_str()) {
+            return;
+        }
+        *last_revealed.borrow_mut() = Some(selected);
+        reveal_node_row(container, row);
+    });
 
     rsx! {
         section { class: "panel-section screen-section", "data-testid": "screen-tree",
@@ -192,7 +217,11 @@ fn ScreenTree() -> Element {
                 }
             }
 
-            ul { class: "node-list", "data-testid": "node-list",
+            ul {
+                key: "{active_id}",
+                class: "node-list",
+                "data-testid": "node-list",
+                onmounted: move |event| list_mounted.set(Some(event.data())),
                 if active_nodes.is_empty() {
                     li { class: "empty-copy", "当前画面没有节点" }
                 }
@@ -200,12 +229,28 @@ fn ScreenTree() -> Element {
                     {
                         let test_id = format!("node-row-{}", sanitize_test_id(&node_id));
                         let is_selected = selected.contains(&node_id);
+                        let mount_id = node_id.clone();
+                        let row_mounted = Rc::clone(&row_mounted);
                         rsx! {
                             li {
                                 key: "{node_id}",
                                 button {
                                     class: if is_selected { "node-row is-active" } else { "node-row" },
                                     "data-testid": "{test_id}",
+                                    onmounted: {
+                                        let mount_id = mount_id.clone();
+                                        move |event| {
+                                            let mounted = event.data();
+                                            row_mounted
+                                                .borrow_mut()
+                                                .insert(mount_id.clone(), mounted.clone());
+                                            if bridge::selected_node().as_deref() == Some(mount_id.as_str())
+                                                && let Some(container) = list_mounted.read().clone()
+                                            {
+                                                reveal_node_row(container, mounted);
+                                            }
+                                        }
+                                    },
                                     onclick: {
                                         let node_id = node_id.clone();
                                         move |event| {
@@ -231,6 +276,40 @@ fn ScreenTree() -> Element {
             }
         }
     }
+}
+
+fn reveal_node_row(container: Rc<MountedData>, row: Rc<MountedData>) {
+    spawn(async move {
+        let (Ok(container_rect), Ok(row_rect), Ok(offset)) = (
+            container.get_client_rect().await,
+            row.get_client_rect().await,
+            container.get_scroll_offset().await,
+        ) else {
+            return;
+        };
+        let viewport_top = container_rect.origin.y;
+        let viewport_bottom = viewport_top + container_rect.size.height;
+        let row_top = row_rect.origin.y;
+        let row_bottom = row_top + row_rect.size.height;
+        let margin = 4.0;
+        let target_y = if row_top < viewport_top + margin {
+            offset.y + row_top - viewport_top - margin
+        } else if row_bottom > viewport_bottom - margin {
+            offset.y + row_bottom - viewport_bottom + margin
+        } else {
+            return;
+        };
+        let max_scroll = match container.get_scroll_size().await {
+            Ok(size) => (size.height - container_rect.size.height).max(0.0),
+            Err(_) => target_y.max(0.0),
+        };
+        let _ = container
+            .scroll(
+                PixelsVector2D::new(offset.x, target_y.clamp(0.0, max_scroll)),
+                ScrollBehavior::Instant,
+            )
+            .await;
+    });
 }
 
 fn rename_screen(active_id: &str, name: &str) -> bool {
@@ -312,6 +391,7 @@ fn ComponentPalette() -> Element {
                     PaletteButton { test_id: "add-status-lamp", label: "状态灯", glyph: "●", kind: "status-lamp" }
                     PaletteButton { test_id: "add-bar-gauge", label: "仪表条", glyph: "▤", kind: "bar-gauge" }
                     PaletteButton { test_id: "add-button", label: "按钮", glyph: "◉", kind: "button" }
+                    PaletteButton { test_id: "add-page-link", label: "页面跳转", glyph: "↗", kind: "page-link" }
                     PaletteButton { test_id: "add-pipe", label: "管线", glyph: "┄", kind: "pipe" }
                     PaletteButton { test_id: "add-equipment-symbol", label: "风机", glyph: "◇", kind: "equipment" }
                     PaletteButton { test_id: "add-2d-chiller", label: "冷机", glyph: "▥", kind: "chiller" }

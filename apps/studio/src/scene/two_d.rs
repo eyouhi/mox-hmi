@@ -2,7 +2,8 @@ use super::assets::{HmiFont, color_material, hex_color, panel_border};
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use hmi_core::{
-    BarDirection, EquipmentKind, HexColor, Screen, TextAlign, UiNode, Widget2D, design_to_world,
+    BackdropStyle, BarDirection, EquipmentKind, HexColor, Screen, TextAlign, UiNode, Widget2D,
+    design_to_world,
 };
 use std::collections::HashMap;
 
@@ -347,6 +348,9 @@ pub(crate) fn spawn_node(
                     &mut visual.rotors,
                 );
             }
+            Widget2D::Backdrop { style } => {
+                spawn_backdrop(parent, meshes, materials, font, width, height, *style);
+            }
         });
 
     visual
@@ -374,6 +378,284 @@ fn spawn_card_surface(
         1.0,
         Color::srgb(0.12, 0.22, 0.26),
     );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn spawn_backdrop(
+    parent: &mut ChildSpawnerCommands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<ColorMaterial>,
+    font: &HmiFont,
+    width: f32,
+    height: f32,
+    style: BackdropStyle,
+) {
+    let (fill, minor, major, accent) = match style {
+        BackdropStyle::TechnicalGrid => (
+            Color::srgb(0.018, 0.043, 0.064),
+            Color::srgba(0.08, 0.29, 0.38, 0.22),
+            Color::srgba(0.1, 0.38, 0.48, 0.36),
+            Color::srgb(0.18, 0.65, 0.78),
+        ),
+        BackdropStyle::StationSection => (
+            Color::srgb(0.014, 0.04, 0.07),
+            Color::srgba(0.07, 0.27, 0.44, 0.2),
+            Color::srgba(0.1, 0.39, 0.58, 0.34),
+            Color::srgb(0.15, 0.58, 0.84),
+        ),
+        BackdropStyle::HvacSchematic => (
+            Color::srgb(0.016, 0.042, 0.055),
+            Color::srgba(0.08, 0.31, 0.32, 0.2),
+            Color::srgba(0.1, 0.42, 0.4, 0.32),
+            Color::srgb(0.18, 0.72, 0.64),
+        ),
+        BackdropStyle::EquipmentPlan => (
+            Color::srgb(0.022, 0.036, 0.055),
+            Color::srgba(0.1, 0.24, 0.37, 0.2),
+            Color::srgba(0.14, 0.34, 0.52, 0.34),
+            Color::srgb(0.25, 0.54, 0.82),
+        ),
+    };
+
+    let base = color_material(materials, fill);
+    parent.spawn((
+        Mesh2d(meshes.add(Rectangle::new(width, height))),
+        MeshMaterial2d(base),
+        Transform::from_xyz(0.0, 0.0, -2.0),
+    ));
+
+    let left = -width * 0.5;
+    let right = width * 0.5;
+    let top = height * 0.5;
+    let bottom = -height * 0.5;
+    let minor_material = color_material(materials, minor);
+    let major_material = color_material(materials, major);
+    let accent_material = color_material(materials, accent);
+
+    for index in 0..=40 {
+        let x = left + width * index as f32 / 40.0;
+        let material = if index % 5 == 0 {
+            major_material.clone()
+        } else {
+            minor_material.clone()
+        };
+        spawn_flat_line(
+            parent,
+            meshes,
+            material,
+            Vec2::new(x, bottom),
+            Vec2::new(x, top),
+            if index % 5 == 0 { 1.0 } else { 0.55 },
+            -1.9,
+        );
+    }
+    for index in 0..=24 {
+        let y = bottom + height * index as f32 / 24.0;
+        let material = if index % 4 == 0 {
+            major_material.clone()
+        } else {
+            minor_material.clone()
+        };
+        spawn_flat_line(
+            parent,
+            meshes,
+            material,
+            Vec2::new(left, y),
+            Vec2::new(right, y),
+            if index % 4 == 0 { 1.0 } else { 0.55 },
+            -1.9,
+        );
+    }
+
+    let inset = 18.0;
+    for (from, to) in [
+        (
+            Vec2::new(left + inset, top - inset),
+            Vec2::new(right - inset, top - inset),
+        ),
+        (
+            Vec2::new(left + inset, bottom + inset),
+            Vec2::new(right - inset, bottom + inset),
+        ),
+        (
+            Vec2::new(left + inset, bottom + inset),
+            Vec2::new(left + inset, top - inset),
+        ),
+        (
+            Vec2::new(right - inset, bottom + inset),
+            Vec2::new(right - inset, top - inset),
+        ),
+    ] {
+        spawn_flat_line(parent, meshes, accent_material.clone(), from, to, 0.7, -1.8);
+    }
+
+    let mut corner = |x: f32, y: f32, dx: f32, dy: f32| {
+        spawn_flat_line(
+            parent,
+            meshes,
+            accent_material.clone(),
+            Vec2::new(x, y),
+            Vec2::new(x + dx, y),
+            2.0,
+            -1.7,
+        );
+        spawn_flat_line(
+            parent,
+            meshes,
+            accent_material.clone(),
+            Vec2::new(x, y),
+            Vec2::new(x, y + dy),
+            2.0,
+            -1.7,
+        );
+    };
+    corner(left + inset, top - inset, 42.0, -42.0);
+    corner(right - inset, top - inset, -42.0, -42.0);
+    corner(left + inset, bottom + inset, 42.0, 42.0);
+    corner(right - inset, bottom + inset, -42.0, 42.0);
+
+    match style {
+        BackdropStyle::TechnicalGrid => {
+            spawn_flat_line(
+                parent,
+                meshes,
+                accent_material.clone(),
+                Vec2::new(0.0, bottom + inset),
+                Vec2::new(0.0, top - inset),
+                0.8,
+                -1.75,
+            );
+            spawn_flat_line(
+                parent,
+                meshes,
+                accent_material.clone(),
+                Vec2::new(left + inset, 0.0),
+                Vec2::new(right - inset, 0.0),
+                0.8,
+                -1.75,
+            );
+        }
+        BackdropStyle::StationSection => {
+            for design_y in [176.0, 420.0, 530.0, 720.0] {
+                let y = height * 0.5 - design_y;
+                spawn_flat_line(
+                    parent,
+                    meshes,
+                    accent_material.clone(),
+                    Vec2::new(left + 84.0, y),
+                    Vec2::new(right - 84.0, y),
+                    1.2,
+                    -1.7,
+                );
+            }
+            for index in 0..=12 {
+                let x = left + 96.0 + (width - 192.0) * index as f32 / 12.0;
+                spawn_flat_line(
+                    parent,
+                    meshes,
+                    major_material.clone(),
+                    Vec2::new(x, height * 0.5 - 176.0),
+                    Vec2::new(x, height * 0.5 - 420.0),
+                    0.65,
+                    -1.72,
+                );
+            }
+        }
+        BackdropStyle::HvacSchematic => {
+            for design_y in [188.0, 390.0, 560.0, 760.0] {
+                let y = height * 0.5 - design_y;
+                spawn_flat_line(
+                    parent,
+                    meshes,
+                    major_material.clone(),
+                    Vec2::new(left + 80.0, y),
+                    Vec2::new(right - 80.0, y),
+                    0.9,
+                    -1.72,
+                );
+            }
+            for (from, to) in [
+                ([-760.0, 180.0], [-120.0, -110.0]),
+                ([120.0, 180.0], [760.0, -110.0]),
+                ([-480.0, -270.0], [480.0, 140.0]),
+            ] {
+                spawn_flat_line(
+                    parent,
+                    meshes,
+                    accent_material.clone(),
+                    Vec2::new(from[0], from[1]),
+                    Vec2::new(to[0], to[1]),
+                    0.8,
+                    -1.72,
+                );
+            }
+        }
+        BackdropStyle::EquipmentPlan => {
+            for design_y in [210.0, 430.0, 650.0] {
+                let y = height * 0.5 - design_y;
+                spawn_flat_line(
+                    parent,
+                    meshes,
+                    accent_material.clone(),
+                    Vec2::new(left + 70.0, y),
+                    Vec2::new(right - 70.0, y),
+                    1.0,
+                    -1.7,
+                );
+            }
+            for design_x in [230.0, 560.0, 980.0, 1320.0] {
+                let x = design_x - width * 0.5;
+                spawn_flat_line(
+                    parent,
+                    meshes,
+                    major_material.clone(),
+                    Vec2::new(x, bottom + 64.0),
+                    Vec2::new(x, top - 64.0),
+                    0.75,
+                    -1.72,
+                );
+            }
+        }
+    }
+
+    let label = match style {
+        BackdropStyle::TechnicalGrid => "TECHNICAL GRID / LIVE TOPOLOGY",
+        BackdropStyle::StationSection => "STATION SECTION / LINE 22 / YU'AN",
+        BackdropStyle::HvacSchematic => "HVAC SCHEMATIC / AIR & WATER NETWORK",
+        BackdropStyle::EquipmentPlan => "EQUIPMENT PLAN / ROOM & SHAFT MATRIX",
+    };
+    spawn_text(
+        parent,
+        font,
+        label,
+        10.0,
+        Color::srgba(0.32, 0.7, 0.8, 0.55),
+        Anchor::TOP_RIGHT,
+        Vec2::new(right - 28.0, top - 22.0),
+        -1.6,
+    );
+}
+
+fn spawn_flat_line(
+    parent: &mut ChildSpawnerCommands,
+    meshes: &mut Assets<Mesh>,
+    material: Handle<ColorMaterial>,
+    from: Vec2,
+    to: Vec2,
+    thickness: f32,
+    z: f32,
+) {
+    let delta = to - from;
+    let length = delta.length();
+    if length <= 0.001 {
+        return;
+    }
+    parent.spawn((
+        Mesh2d(meshes.add(Rectangle::new(length, thickness.max(0.4)))),
+        MeshMaterial2d(material),
+        Transform::from_xyz((from.x + to.x) * 0.5, (from.y + to.y) * 0.5, z)
+            .with_rotation(Quat::from_rotation_z(delta.y.atan2(delta.x))),
+    ));
 }
 
 #[allow(clippy::too_many_arguments)]

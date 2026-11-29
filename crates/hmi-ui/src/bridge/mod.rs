@@ -1,9 +1,10 @@
 use dioxus::prelude::*;
 use hmi_core::{
-    BarDirection, BatchCommandResult, ButtonAction, CommandResult, DeviceModel, DeviceNode,
-    EditorCommand, EditorSession, EquipmentKind, HexColor, HmiError, ProjectDocument, Rect, Screen,
-    TagSnapshot, TagValue, TagValueType, TextAlign, UiNode, Widget2D, bas_demo,
-    display_axis_to_scene, export_filename, from_json, to_json, unique_node_id,
+    BackdropStyle, BarDirection, BatchCommandResult, ButtonAction, CommandResult, DeviceModel,
+    DeviceNode, EditorCommand, EditorSession, EquipmentKind, FIRST_STATION_PAGE_ID, HexColor,
+    HmiError, ProjectDocument, Rect, STATION_PAGE_COUNT, Screen, TagSnapshot, TagValue,
+    TagValueType, TextAlign, UiNode, Widget2D, bas_demo, display_axis_to_scene, export_filename,
+    from_json, station_screens, to_json, unique_node_id,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -38,6 +39,15 @@ pub enum CameraCommand {
     Focus2d,
     View3d { focus: [f32; 3] },
     Focus3d,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CanvasTool {
+    #[default]
+    Select,
+    Pen,
+    Rectangle,
+    Text,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -166,6 +176,10 @@ pub const PALETTE_2D: &[PaletteEntry] = &[
     PaletteEntry {
         kind: "button",
         label: "按钮",
+    },
+    PaletteEntry {
+        kind: "page-link",
+        label: "页面跳转",
     },
     PaletteEntry {
         kind: "pipe",
@@ -306,6 +320,7 @@ pub static WEBGPU_READY: GlobalSignal<Option<bool>> = Signal::global(|| None);
 pub static FIELD_ERROR_ANNOUNCEMENT: GlobalSignal<Option<String>> = Signal::global(|| None);
 pub static RUNTIME_ONLY: GlobalSignal<bool> = Signal::global(|| false);
 pub static GUIDE_OPEN: GlobalSignal<bool> = Signal::global(|| false);
+pub static CANVAS_TOOL: GlobalSignal<CanvasTool> = Signal::global(CanvasTool::default);
 pub static GAMEPAD_STATUS: GlobalSignal<GamepadStatus> = Signal::global(GamepadStatus::default);
 pub static SELECTED_TAG: GlobalSignal<Option<String>> = Signal::global(|| None);
 pub static DELETE_FX: GlobalSignal<Option<DeleteFxEffect>> = Signal::global(|| None);
@@ -1107,6 +1122,7 @@ pub fn select_screen(screen_id: &str) {
         .any(|screen| screen.id() == screen_id)
     {
         *ACTIVE_SCREEN.write() = Some(screen_id.to_string());
+        *CANVAS_TOOL.write() = CanvasTool::Select;
         set_selection_signals(Vec::new());
         clear_scene_labels_3d();
     }
@@ -1130,6 +1146,16 @@ pub fn runtime_only() -> bool {
 
 pub fn guide_open() -> bool {
     GUIDE_OPEN()
+}
+
+pub fn canvas_tool() -> CanvasTool {
+    CANVAS_TOOL()
+}
+
+pub fn set_canvas_tool(tool: CanvasTool) {
+    if *CANVAS_TOOL.read() != tool {
+        *CANVAS_TOOL.write() = tool;
+    }
 }
 
 pub fn set_guide_open(open: bool) {
@@ -1378,6 +1404,16 @@ pub fn invoke_button_action(action: &ButtonAction) -> Result<(), HmiError> {
             write_tag(tag_id, next)
         }
         ButtonAction::SetTag { tag_id, value } => write_tag(tag_id, value.clone()),
+        ButtonAction::Navigate { screen_id } => {
+            if project().screen(screen_id).is_none() {
+                return Err(HmiError::InvalidCommand(format!(
+                    "跳转目标画面 `{screen_id}` 不存在"
+                )));
+            }
+            select_screen(screen_id);
+            set_selection_signals(Vec::new());
+            Ok(())
+        }
     }
 }
 
@@ -1630,7 +1666,7 @@ pub fn create_screen(three_d: bool) -> Result<String, String> {
             name: format!("新画面 {screen_number}"),
             background: HexColor("#071217".to_string()),
             nodes: vec![UiNode {
-                id: next_palette_node_id(&project, "new.bg"),
+                id: next_palette_node_id(&project, "screen.backdrop"),
                 name: "画面背景".to_string(),
                 rect: Rect {
                     x: 0.0,
@@ -1642,10 +1678,8 @@ pub fn create_screen(three_d: bool) -> Result<String, String> {
                 z: 0,
                 visible: true,
                 locked: true,
-                widget: Widget2D::Panel {
-                    fill: HexColor("#071217".to_string()),
-                    stroke: HexColor("#1f3540".to_string()),
-                    stroke_width: 1.0,
+                widget: Widget2D::Backdrop {
+                    style: BackdropStyle::TechnicalGrid,
                 },
                 bindings: Vec::new(),
             }],
@@ -1654,6 +1688,249 @@ pub fn create_screen(three_d: bool) -> Result<String, String> {
     execute(EditorCommand::AddScreen { screen }).map_err(|error| error.to_string())?;
     select_screen(&screen_id);
     Ok(screen_id)
+}
+
+pub fn ensure_station_pages() -> Result<String, String> {
+    let project = project();
+    let mut commands = Vec::new();
+    let mut created = 0usize;
+    for screen in station_screens(&project) {
+        if project.screen(screen.id()).is_none() {
+            commands.push(EditorCommand::AddScreen { screen });
+            created += 1;
+        }
+    }
+    const LEGACY_OVERVIEW_ID: &str = "screen.station_overview";
+    if project.screen(LEGACY_OVERVIEW_ID).is_some() {
+        commands.push(EditorCommand::DeleteScreen {
+            screen_id: LEGACY_OVERVIEW_ID.to_string(),
+            new_startup: (project.startup_screen == LEGACY_OVERVIEW_ID)
+                .then(|| FIRST_STATION_PAGE_ID.to_string()),
+        });
+    }
+    if !commands.is_empty() {
+        execute_batch(commands).map_err(|error| error.to_string())?;
+    }
+    select_screen(FIRST_STATION_PAGE_ID);
+    if created > 0 {
+        set_notice(
+            NoticeLevel::Info,
+            format!("已生成 {created}/{STATION_PAGE_COUNT} 个可编辑专业页面，底部索引可直接跳转。"),
+        );
+    } else {
+        set_notice(
+            NoticeLevel::Info,
+            "已打开专业页面集：可继续绘制、选设备或绑定点位。",
+        );
+    }
+    Ok(FIRST_STATION_PAGE_ID.to_string())
+}
+
+pub fn open_station_pages() -> Result<(), String> {
+    ensure_station_pages()?;
+    *CANVAS_TOOL.write() = CanvasTool::Select;
+    Ok(())
+}
+
+pub fn draw_freehand_stroke(points: Vec<[f32; 2]>) -> Result<String, String> {
+    let mut points = points
+        .into_iter()
+        .filter(|point| point[0].is_finite() && point[1].is_finite())
+        .map(clamp_design_point)
+        .collect::<Vec<_>>();
+    points.dedup_by(|left, right| {
+        (left[0] - right[0]).abs() < 0.5 && (left[1] - right[1]).abs() < 0.5
+    });
+    if points.len() < 2 {
+        return Err("至少需要两个落点才能形成笔画".into());
+    }
+    if points.len() > 256 {
+        return Err("单笔最多 256 个点，请拆成多笔绘制".into());
+    }
+    let project = project();
+    let Some(Screen::TwoD { id, nodes, .. }) = active_screen_snapshot() else {
+        return Err("请先打开一个 2D 组态画面".into());
+    };
+    let max_x = points
+        .iter()
+        .map(|point| point[0])
+        .fold(f32::NEG_INFINITY, f32::max);
+    let min_x = points
+        .iter()
+        .map(|point| point[0])
+        .fold(f32::INFINITY, f32::min);
+    let max_y = points
+        .iter()
+        .map(|point| point[1])
+        .fold(f32::NEG_INFINITY, f32::max);
+    let min_y = points
+        .iter()
+        .map(|point| point[1])
+        .fold(f32::INFINITY, f32::min);
+    let pad = 6.0;
+    let node_rect = Rect {
+        x: min_x - pad,
+        y: min_y - pad,
+        width: (max_x - min_x + pad * 2.0).max(4.0),
+        height: (max_y - min_y + pad * 2.0).max(4.0),
+    };
+    let local_points = points
+        .iter()
+        .map(|point| [point[0] - node_rect.x, point[1] - node_rect.y])
+        .collect();
+    let node_id = next_palette_node_id(&project, "station.stroke");
+    let z = nodes.iter().map(|node| node.z).max().unwrap_or(0) + 1;
+    let node = UiNode {
+        id: node_id.clone(),
+        name: format!("手绘线 {}", nodes.len() + 1),
+        rect: node_rect,
+        rotation_deg: 0.0,
+        z,
+        visible: true,
+        locked: false,
+        widget: Widget2D::Pipe {
+            points: local_points,
+            thickness: 3.0,
+            color: HexColor("#46ddff".into()),
+        },
+        bindings: Vec::new(),
+    };
+    execute(EditorCommand::Add2dNode {
+        screen_id: id,
+        node,
+    })
+    .map_err(|error| error.to_string())?;
+    select_node(Some(node_id.clone()));
+    set_notice(NoticeLevel::Info, "笔画已写入 HMI 场景");
+    Ok(node_id)
+}
+
+pub fn draw_panel_rect(start: [f32; 2], end: [f32; 2]) -> Result<String, String> {
+    let start = clamp_design_point(start);
+    let end = clamp_design_point(end);
+    let node_rect = Rect {
+        x: start[0].min(end[0]),
+        y: start[1].min(end[1]),
+        width: (start[0] - end[0]).abs().max(12.0),
+        height: (start[1] - end[1]).abs().max(12.0),
+    };
+    let project = project();
+    let Some(Screen::TwoD { id, nodes, .. }) = active_screen_snapshot() else {
+        return Err("请先打开一个 2D 组态画面".into());
+    };
+    let node_id = next_palette_node_id(&project, "station.panel");
+    let z = nodes.iter().map(|node| node.z).max().unwrap_or(0) + 1;
+    let node = UiNode {
+        id: node_id.clone(),
+        name: format!("手绘区域 {}", nodes.len() + 1),
+        rect: node_rect,
+        rotation_deg: 0.0,
+        z,
+        visible: true,
+        locked: false,
+        widget: Widget2D::Panel {
+            fill: HexColor("#0a2232".into()),
+            stroke: HexColor("#46ddff".into()),
+            stroke_width: 1.5,
+        },
+        bindings: Vec::new(),
+    };
+    execute(EditorCommand::Add2dNode {
+        screen_id: id,
+        node,
+    })
+    .map_err(|error| error.to_string())?;
+    select_node(Some(node_id.clone()));
+    Ok(node_id)
+}
+
+pub fn draw_text_at(point: [f32; 2]) -> Result<String, String> {
+    let point = clamp_design_point(point);
+    let project = project();
+    let Some(Screen::TwoD { id, nodes, .. }) = active_screen_snapshot() else {
+        return Err("请先打开一个 2D 组态画面".into());
+    };
+    let node_id = next_palette_node_id(&project, "station.text");
+    let z = nodes.iter().map(|node| node.z).max().unwrap_or(0) + 1;
+    let node = UiNode {
+        id: node_id.clone(),
+        name: "画布文本".into(),
+        rect: Rect {
+            x: (point[0] - 4.0).clamp(0.0, 1280.0),
+            y: (point[1] - 18.0).clamp(0.0, 860.0),
+            width: 320.0,
+            height: 40.0,
+        },
+        rotation_deg: 0.0,
+        z,
+        visible: true,
+        locked: false,
+        widget: Widget2D::Label {
+            text: "新文本".into(),
+            font_size: 16.0,
+            color: HexColor("#d9f6ff".into()),
+            align: TextAlign::Left,
+        },
+        bindings: Vec::new(),
+    };
+    execute(EditorCommand::Add2dNode {
+        screen_id: id,
+        node,
+    })
+    .map_err(|error| error.to_string())?;
+    select_node(Some(node_id.clone()));
+    Ok(node_id)
+}
+
+pub fn apply_backdrop_style(style: BackdropStyle) -> Result<(), String> {
+    let project = project();
+    let Some(Screen::TwoD { id, nodes, .. }) = active_screen_snapshot() else {
+        return Err("请先打开一个 2D 组态画面".into());
+    };
+    if let Some(existing) = nodes
+        .iter()
+        .find(|node| matches!(node.widget, Widget2D::Backdrop { .. }))
+    {
+        let mut node = existing.clone();
+        node.widget = Widget2D::Backdrop { style };
+        execute(EditorCommand::Update2dNode {
+            screen_id: id,
+            node,
+        })
+        .map_err(|error| error.to_string())?;
+        set_notice(NoticeLevel::Info, "已切换 HMI 矢量背景层");
+        return Ok(());
+    }
+    let node_id = next_palette_node_id(&project, "station.backdrop");
+    let z = nodes.iter().map(|node| node.z).min().unwrap_or(0) - 1;
+    let node = UiNode {
+        id: node_id.clone(),
+        name: "背景底图".into(),
+        rect: Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 1600.0,
+            height: 900.0,
+        },
+        rotation_deg: 0.0,
+        z,
+        visible: true,
+        locked: false,
+        widget: Widget2D::Backdrop { style },
+        bindings: Vec::new(),
+    };
+    execute(EditorCommand::Add2dNode {
+        screen_id: id,
+        node,
+    })
+    .map_err(|error| error.to_string())?;
+    select_node(Some(node_id));
+    set_notice(NoticeLevel::Info, "已添加 HMI 矢量背景层");
+    Ok(())
+}
+
+fn clamp_design_point(point: [f32; 2]) -> [f32; 2] {
+    [point[0].clamp(0.0, 1600.0), point[1].clamp(0.0, 900.0)]
 }
 
 pub fn add_palette_node(kind: &str) -> Result<String, String> {
@@ -1680,6 +1957,7 @@ fn add_2d_palette_node(
         "status-lamp" => (230.0, 72.0, "新状态灯"),
         "bar-gauge" => (260.0, 96.0, "新仪表条"),
         "button" => (240.0, 72.0, "新按钮"),
+        "page-link" => (220.0, 56.0, "页面跳转"),
         "pipe" => (260.0, 24.0, "新管线"),
         "chiller" => (250.0, 160.0, "冷水机组"),
         "cooling-tower" => (170.0, 210.0, "冷却塔"),
@@ -1724,6 +2002,21 @@ fn add_2d_palette_node(
                 label: "新按钮".to_string(),
                 action: ButtonAction::ToggleTag {
                     tag_id: tag.id.clone(),
+                },
+            }
+        }
+        "page-link" => {
+            let Some(target) = project
+                .screens
+                .iter()
+                .find(|screen| screen.id() != screen_id)
+            else {
+                return Err("请先新建另一个画面，再添加页面跳转".to_string());
+            };
+            Widget2D::Button {
+                label: format!("打开 · {}", target.name()),
+                action: ButtonAction::Navigate {
+                    screen_id: target.id().to_string(),
                 },
             }
         }

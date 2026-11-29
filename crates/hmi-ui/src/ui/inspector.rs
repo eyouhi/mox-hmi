@@ -6,8 +6,8 @@ use super::common::{
 use crate::bridge;
 use dioxus::prelude::*;
 use hmi_core::{
-    BarDirection, Binding, BindingMapping, BindingTarget, ButtonAction, DeviceModel, DeviceNode,
-    EditorCommand, EquipmentKind, HexColor, TagValueType, TextAlign, UiNode, Widget2D,
+    BackdropStyle, BarDirection, Binding, BindingMapping, BindingTarget, ButtonAction, DeviceModel,
+    DeviceNode, EditorCommand, EquipmentKind, HexColor, TagValueType, TextAlign, UiNode, Widget2D,
     display_axis_to_scene, scene_to_display_axes,
 };
 
@@ -710,11 +710,29 @@ fn Widget2DEditor(screen_id: String, node: UiNode) -> Element {
             }
         },
         Widget2D::Button { label, action } => {
+            let project = bridge::project();
+            let is_navigate = matches!(action, ButtonAction::Navigate { .. });
+            let action_kind = if is_navigate { "navigate" } else { "tag" };
             let action_tag = match action {
                 ButtonAction::ToggleTag { tag_id } | ButtonAction::SetTag { tag_id, .. } => {
                     tag_id.clone()
                 }
+                ButtonAction::Navigate { .. } => String::new(),
             };
+            let target_screen = match action {
+                ButtonAction::Navigate { screen_id } => screen_id.clone(),
+                _ => String::new(),
+            };
+            let fallback_screen = project
+                .screens
+                .iter()
+                .find(|candidate| candidate.id() != screen_id.as_str())
+                .map(|candidate| candidate.id().to_string());
+            let fallback_tag = project
+                .tags
+                .iter()
+                .find(|tag| tag.writable && tag.value_type == TagValueType::Bool)
+                .map(|tag| tag.id.clone());
             rsx! {
                 TextField {
                     label: "按钮文本".to_string(),
@@ -732,23 +750,97 @@ fn Widget2DEditor(screen_id: String, node: UiNode) -> Element {
                         }
                     },
                 }
-                LabeledControl { label: "动作 Tag", control_id: "widget-action-tag",
+                LabeledControl { label: "点击动作", control_id: "widget-action-kind",
                     select {
-                        id: "widget-action-tag",
+                        id: "widget-action-kind",
                         class: "select-input",
-                        value: action_tag.clone(),
+                        value: action_kind,
                         onchange: {
                             let screen_id = screen_id.clone();
                             let mut node = node.clone();
+                            let fallback_screen = fallback_screen.clone();
+                            let fallback_tag = fallback_tag.clone();
                             move |event| {
+                                let next_action = if event.value() == "navigate" {
+                                    let Some(target) = fallback_screen.clone() else {
+                                        report_error("请先新建另一个画面，再设置页面跳转".to_string());
+                                        return;
+                                    };
+                                    ButtonAction::Navigate { screen_id: target }
+                                } else {
+                                    let Some(tag) = fallback_tag.clone() else {
+                                        report_error("请先创建一个可写 Bool Tag，再设置按钮动作".to_string());
+                                        return;
+                                    };
+                                    ButtonAction::ToggleTag { tag_id: tag }
+                                };
                                 if let Widget2D::Button { action, .. } = &mut node.widget {
-                                    *action = ButtonAction::ToggleTag { tag_id: event.value() };
+                                    *action = next_action;
                                 }
                                 update_2d(&screen_id, node.clone());
                             }
                         },
-                        for tag in bridge::project().tags.iter().filter(|tag| tag.writable && tag.value_type == TagValueType::Bool) {
-                            option { value: "{tag.id}", "{tag.name}" }
+                        option { value: "tag", "切换 Tag" }
+                        option { value: "navigate", "跳转画面" }
+                    }
+                }
+                if is_navigate {
+                    LabeledControl { label: "目标画面", control_id: "widget-navigate-screen",
+                        select {
+                            id: "widget-navigate-screen",
+                            class: "select-input",
+                            value: target_screen.clone(),
+                            onchange: {
+                                let screen_id = screen_id.clone();
+                                let mut node = node.clone();
+                                move |event| {
+                                    if let Widget2D::Button { action, .. } = &mut node.widget {
+                                        *action = ButtonAction::Navigate { screen_id: event.value() };
+                                    }
+                                    update_2d(&screen_id, node.clone());
+                                }
+                            },
+                            for candidate in project.screens.iter() {
+                                option { value: "{candidate.id()}", "{candidate.name()}" }
+                            }
+                        }
+                    }
+                    div { class: "inspector-actions",
+                        button {
+                            class: "mini-button",
+                            "data-testid": "open-navigate-target",
+                            disabled: target_screen.is_empty(),
+                            onclick: {
+                                let target = target_screen.clone();
+                                move |_| {
+                                    bridge::select_screen(&target);
+                                    bridge::select_node(None);
+                                    focus_canvas();
+                                }
+                            },
+                            "打开目标画面"
+                        }
+                    }
+                    p { class: "kind-note", "运行模式下点击此按钮会跳转到目标画面；编辑时可先用上方按钮打开目标页继续绘制。" }
+                } else {
+                    LabeledControl { label: "动作 Tag", control_id: "widget-action-tag",
+                        select {
+                            id: "widget-action-tag",
+                            class: "select-input",
+                            value: action_tag.clone(),
+                            onchange: {
+                                let screen_id = screen_id.clone();
+                                let mut node = node.clone();
+                                move |event| {
+                                    if let Widget2D::Button { action, .. } = &mut node.widget {
+                                        *action = ButtonAction::ToggleTag { tag_id: event.value() };
+                                    }
+                                    update_2d(&screen_id, node.clone());
+                                }
+                            },
+                            for tag in project.tags.iter().filter(|tag| tag.writable && tag.value_type == TagValueType::Bool) {
+                                option { value: "{tag.id}", "{tag.name}" }
+                            }
                         }
                     }
                 }
@@ -853,6 +945,30 @@ fn Widget2DEditor(screen_id: String, node: UiNode) -> Element {
                     }
                 },
             }
+        },
+        Widget2D::Backdrop { style } => rsx! {
+            LabeledControl { label: "背景风格", control_id: "widget-backdrop-style",
+                select {
+                    id: "widget-backdrop-style",
+                    class: "select-input",
+                    value: backdrop_value(*style),
+                    onchange: {
+                        let screen_id = screen_id.clone();
+                        let mut node = node.clone();
+                        move |event| {
+                            if let Widget2D::Backdrop { style } = &mut node.widget {
+                                *style = parse_backdrop(&event.value());
+                            }
+                            update_2d(&screen_id, node.clone());
+                        }
+                    },
+                    option { value: "technical_grid", "技术网格" }
+                    option { value: "station_section", "车站剖面" }
+                    option { value: "hvac_schematic", "环控原理" }
+                    option { value: "equipment_plan", "设备平面" }
+                }
+            }
+            p { class: "kind-note", "背景由 HMI 矢量图元绘制，可随画面保存、切换或删除。" }
         },
     }
 }
@@ -1983,6 +2099,24 @@ fn equipment_value(equipment: EquipmentKind) -> &'static str {
         EquipmentKind::CoolingTower => "cooling-tower",
         EquipmentKind::HeatExchanger => "heat-exchanger",
         EquipmentKind::ControlCabinet => "control-cabinet",
+    }
+}
+
+fn backdrop_value(style: BackdropStyle) -> &'static str {
+    match style {
+        BackdropStyle::TechnicalGrid => "technical_grid",
+        BackdropStyle::StationSection => "station_section",
+        BackdropStyle::HvacSchematic => "hvac_schematic",
+        BackdropStyle::EquipmentPlan => "equipment_plan",
+    }
+}
+
+fn parse_backdrop(value: &str) -> BackdropStyle {
+    match value {
+        "station_section" => BackdropStyle::StationSection,
+        "hvac_schematic" => BackdropStyle::HvacSchematic,
+        "equipment_plan" => BackdropStyle::EquipmentPlan,
+        _ => BackdropStyle::TechnicalGrid,
     }
 }
 

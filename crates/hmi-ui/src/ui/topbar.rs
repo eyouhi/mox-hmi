@@ -100,6 +100,17 @@ pub fn Topbar() -> Element {
 
             div { class: "toolbar-group",
                 button {
+                    class: "toolbar-button toolbar-button-composer",
+                    "data-testid": "station-composer-open",
+                    title: "生成或打开 18 个可绘制、可绑定点的专业页面",
+                    onclick: move |_| {
+                        if let Err(error) = bridge::open_station_pages() {
+                            bridge::set_notice(NoticeLevel::Error, error);
+                        }
+                    },
+                    "专业页面"
+                }
+                button {
                     class: "toolbar-button toolbar-button-quiet",
                     "data-testid": "guide-button",
                     title: "操作指引 F1",

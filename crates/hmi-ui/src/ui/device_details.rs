@@ -90,6 +90,7 @@ fn runtime_node(project: &hmi_core::ProjectDocument, node_id: &str) -> Option<Ru
                         hmi_core::Widget2D::Button { action, .. } => match action {
                             ButtonAction::ToggleTag { tag_id }
                             | ButtonAction::SetTag { tag_id, .. } => Some(tag_id.clone()),
+                            ButtonAction::Navigate { .. } => None,
                         },
                         _ => None,
                     };

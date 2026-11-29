@@ -155,10 +155,17 @@ fn validate_action(
     path: &str,
     action: &ButtonAction,
     tags: &HashMap<String, &TagDefinition>,
+    screens: &HashSet<String>,
 ) {
     let (tag_id, value) = match action {
         ButtonAction::ToggleTag { tag_id } => (tag_id, None),
         ButtonAction::SetTag { tag_id, value } => (tag_id, Some(value)),
+        ButtonAction::Navigate { screen_id } => {
+            if !screens.contains(screen_id) {
+                errors.push(issue(path, format!("按钮跳转的画面 `{screen_id}` 不存在")));
+            }
+            return;
+        }
     };
     let Some(tag) = tags.get(tag_id) else {
         errors.push(issue(path, format!("按钮引用的 Tag `{tag_id}` 不存在")));
@@ -329,6 +336,7 @@ fn validate_ui_node(
     path: &str,
     node: &UiNode,
     tags: &HashMap<String, &TagDefinition>,
+    screens: &HashSet<String>,
 ) {
     check_non_empty(errors, path, &node.name, "节点名称");
     check_finite(errors, path, node.rect.x);
@@ -384,15 +392,21 @@ fn validate_ui_node(
         }
         Widget2D::Button { label, action } => {
             check_non_empty(errors, &widget_path, label, "按钮文本");
-            validate_action(errors, &format!("{widget_path}.action"), action, tags);
+            validate_action(
+                errors,
+                &format!("{widget_path}.action"),
+                action,
+                tags,
+                screens,
+            );
         }
         Widget2D::Pipe {
             points,
             thickness,
             color,
         } => {
-            if points.len() < 2 || points.len() > 64 {
-                errors.push(issue(&widget_path, "Pipe 需要 2–64 个点"));
+            if points.len() < 2 || points.len() > 256 {
+                errors.push(issue(&widget_path, "Pipe 需要 2–256 个点"));
             }
             for (index, point) in points.iter().enumerate() {
                 for (axis, value) in point.iter().enumerate() {
@@ -412,6 +426,7 @@ fn validate_ui_node(
         Widget2D::EquipmentSymbol { label, .. } => {
             check_non_empty(errors, &widget_path, label, "设备标签");
         }
+        Widget2D::Backdrop { .. } => {}
     }
 
     for binding in &node.bindings {
@@ -486,6 +501,11 @@ pub fn validate_project(project: &ProjectDocument) -> Result<(), Vec<ValidationI
     let mut screen_ids = HashSet::new();
     let mut node_ids = HashSet::new();
     let mut found_startup = false;
+    let navigable_screens = project
+        .screens
+        .iter()
+        .map(|screen| screen.id().to_string())
+        .collect::<HashSet<_>>();
 
     for (screen_index, screen) in project.screens.iter().enumerate() {
         let screen_path = format!("screens[{screen_index}]");
@@ -522,7 +542,7 @@ pub fn validate_project(project: &ProjectDocument) -> Result<(), Vec<ValidationI
                     if !node_ids.insert(node.id.clone()) {
                         errors.push(issue(&node_path, format!("节点 ID `{}` 重复", node.id)));
                     }
-                    validate_ui_node(&mut errors, &node_path, node, &tags);
+                    validate_ui_node(&mut errors, &node_path, node, &tags, &navigable_screens);
                 }
             }
             Screen::ThreeD {

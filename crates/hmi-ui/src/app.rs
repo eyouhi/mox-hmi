@@ -9,6 +9,7 @@ use crate::ui::{
     inspector::Inspector,
     left_panel::LeftPanel,
     runtime::{DeviceLabels3D, RuntimeAccessibleData, RuntimeTopbar},
+    station_tools::StationComposer,
     status_bar::StatusBar,
     topbar::Topbar,
 };
@@ -42,6 +43,7 @@ pub fn App() -> Element {
         install_wheel_zoom_bridge();
         crate::control::start();
         crate::webmcp::start();
+        open_deep_linked_screen();
     });
 
     #[cfg(target_arch = "wasm32")]
@@ -59,7 +61,7 @@ pub fn App() -> Element {
     let notice = bridge::notice();
     let field_error = bridge::FIELD_ERROR_ANNOUNCEMENT();
     let autosave_token = use_hook(|| Rc::new(Cell::new(0u64)));
-    let _ = bridge::ACTIVE_SCREEN();
+    let active_screen_id = bridge::ACTIVE_SCREEN().unwrap_or_default();
     let _ = bridge::DOCUMENT_REVISION();
     let active_screen = bridge::active_screen_snapshot();
     let _ = bridge::GAMEPAD_STATUS();
@@ -227,7 +229,9 @@ pub fn App() -> Element {
                 }
             }
 
-            div { class: if run_mode { "left-slot is-empty" } else { "left-slot" },
+            div {
+                key: "{active_screen_id}",
+                class: if run_mode { "left-slot is-empty" } else { "left-slot" },
                 if !run_mode {
                     LeftPanel {}
                 }
@@ -240,6 +244,9 @@ pub fn App() -> Element {
                 aria_label: "主画布",
                 div { class: "canvas-stage", "data-testid": "canvas-stage",
                     {canvas_element(screen_loading() || engine_starting)}
+                    if !run_mode && !is_three_d {
+                        StationComposer {}
+                    }
                     p { id: "canvas-help", class: "sr-only",
                         if cfg!(target_arch = "wasm32") {
                             "画布内容由 WebGPU 渲染。点击或 Shift 点击多选；2D 空白处拖动平移、Option 加拖动框选，3D 空白处拖动旋转视角、Option 加拖动框选；⌘A 全选，⌘C/⌘V/⌘X 复制、粘贴、剪切，⌘D 原地复制，Delete 删除，⌘Z 撤销。2D 方向键轻推，Q/E 旋转，F 聚焦；3D 方向键轻推，Q/E 调整高度，Option 加方向键旋转视角，WASD 平移观察中心，Shift 加速。DualSense 左摇杆移动，右摇杆观察，Options 打开菜单，Create 打开指引。"
@@ -310,7 +317,9 @@ pub fn App() -> Element {
                 }
             }
 
-            div { class: if run_mode { "right-slot is-empty" } else { "right-slot" },
+            div {
+                key: "{active_screen_id}",
+                class: if run_mode { "right-slot is-empty" } else { "right-slot" },
                 if !run_mode {
                     Inspector {}
                 }
@@ -355,6 +364,27 @@ pub fn App() -> Element {
 
             ControllerTuningHud {}
             GamepadMenuHud {}
+        }
+    }
+}
+
+fn open_deep_linked_screen() {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let Some(search) = web_sys::window().and_then(|window| window.location().search().ok())
+        else {
+            return;
+        };
+        let requested = search.trim_start_matches('?').split('&').find_map(|pair| {
+            let (key, value) = pair.split_once('=')?;
+            matches!(key, "screen" | "view")
+                .then(|| js_sys::decode_uri_component(value).ok().map(String::from))
+                .flatten()
+        });
+        if search.contains("station=1") || search.contains("view=station") {
+            let _ = bridge::open_station_pages();
+        } else if let Some(screen_id) = requested {
+            bridge::select_screen(&screen_id);
         }
     }
 }

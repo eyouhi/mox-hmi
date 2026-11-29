@@ -40,6 +40,7 @@ pub fn widget_label(widget: &Widget2D) -> &'static str {
         Widget2D::Button { .. } => "Button",
         Widget2D::Pipe { .. } => "Pipe",
         Widget2D::EquipmentSymbol { .. } => "EquipmentSymbol",
+        Widget2D::Backdrop { .. } => "Backdrop",
     }
 }
 
@@ -78,6 +79,7 @@ pub fn valid_targets(widget: &Widget2D) -> &'static [BindingTarget] {
             BindingTarget::Progress,
             BindingTarget::RotationSpeed,
         ],
+        Widget2D::Backdrop { .. } => &[BindingTarget::Visible],
     }
 }
 

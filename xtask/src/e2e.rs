@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const TOTAL_FLOWS: usize = 21;
+const TOTAL_FLOWS: usize = 22;
 const DEFAULT_CHROME: &str = "/tmp/chrome-dl/app/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
 const BROWSER_ARGS: &[&str] = &[
     "--enable-unsafe-webgpu",
@@ -608,6 +608,55 @@ impl Harness {
         ensure!(moved != 0.0, "DualSense 左摇杆没有移动 3D 设备");
         self.click("undo-button")?;
         self.wait_value("node-position-x", "0", Duration::from_secs(5))?;
+        Ok(())
+    }
+
+    fn flow_tree_follows_selection(&self) -> Result<(), String> {
+        self.click("screen-tab-screen-bas-3d")?;
+        self.wait_text("scene-mode", "3D", Duration::from_secs(5))?;
+        self.wait_absent("screen-loading", Duration::from_secs(5))?;
+        thread::sleep(Duration::from_millis(800));
+        self.wait_text("selection-id", "未选择", Duration::from_secs(5))?;
+
+        self.press_gamepad_button(4)?;
+        self.wait_text(
+            "selection-id",
+            "node.3d.control_cabinet",
+            Duration::from_secs(5),
+        )?;
+
+        let tree_state = || {
+            self.eval(
+                r#"(() => {
+                    const list = document.querySelector('[data-testid="node-list"]');
+                    const row = list?.querySelector('.node-row.is-active');
+                    if (!list || !row) return { found: false };
+                    const listRect = list.getBoundingClientRect();
+                    const rowRect = row.getBoundingClientRect();
+                    return {
+                        found: true,
+                        active: row.getAttribute('data-testid'),
+                        scrollTop: list.scrollTop,
+                        visible: rowRect.top >= listRect.top - 1
+                            && rowRect.bottom <= listRect.bottom + 1,
+                    };
+                })()"#,
+            )
+        };
+        self.wait_until(
+            "左侧树滚动到选中节点",
+            Duration::from_secs(5),
+            || Ok(tree_state()?["visible"].as_bool().unwrap_or(false)),
+        )?;
+        let state = tree_state()?;
+        ensure!(
+            state["active"].as_str() == Some("node-row-node-3d-control-cabinet"),
+            "左侧树未高亮当前选中节点: {state}"
+        );
+        ensure!(
+            state["scrollTop"].as_f64().unwrap_or(0.0) > 0.0,
+            "左侧树没有滚动到选中节点: {state}"
+        );
         Ok(())
     }
 
@@ -1573,6 +1622,11 @@ impl Harness {
                 21,
                 "Mouse, touchpad, keyboard and DualSense parity",
                 Self::flow_input_capability_audit,
+            )?;
+            self.flow(
+                22,
+                "Left tree follows selection",
+                Self::flow_tree_follows_selection,
             )
         })();
         match result {

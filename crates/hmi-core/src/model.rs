@@ -58,6 +58,15 @@ pub enum BarDirection {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum BackdropStyle {
+    TechnicalGrid,
+    StationSection,
+    HvacSchematic,
+    EquipmentPlan,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EquipmentKind {
     Fan,
     Pump,
@@ -78,6 +87,9 @@ pub enum ButtonAction {
     SetTag {
         tag_id: String,
         value: crate::tags::TagValue,
+    },
+    Navigate {
+        screen_id: String,
     },
 }
 
@@ -170,6 +182,9 @@ pub enum Widget2D {
     EquipmentSymbol {
         equipment: EquipmentKind,
         label: String,
+    },
+    Backdrop {
+        style: BackdropStyle,
     },
 }
 
