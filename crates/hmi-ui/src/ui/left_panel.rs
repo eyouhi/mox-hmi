@@ -36,8 +36,16 @@ fn ScreenTree() -> Element {
     let mut name_draft = use_signal(String::new);
     let mut creating_screen = use_signal(|| false);
     let mut list_mounted = use_signal(|| None::<Rc<MountedData>>);
-    let row_mounted = use_hook(|| Rc::new(RefCell::new(HashMap::<String, Rc<MountedData>>::new())));
-    let last_revealed = use_hook(|| Rc::new(RefCell::new(None::<String>)));
+    let mut screen_list_mounted = use_signal(|| None::<Rc<MountedData>>);
+    let mut node_mount_revision = use_signal(|| 0u64);
+    let mut screen_mount_revision = use_signal(|| 0u64);
+    let row_mounted = use_hook(|| {
+        Rc::new(RefCell::new(
+            HashMap::<(String, String), Rc<MountedData>>::new(),
+        ))
+    });
+    let screen_tab_mounted =
+        use_hook(|| Rc::new(RefCell::new(HashMap::<String, Rc<MountedData>>::new())));
     let active_screen = project.screen(&active_id).cloned();
     let active_name = active_screen
         .as_ref()
@@ -54,24 +62,69 @@ fn ScreenTree() -> Element {
             .collect(),
         None => Vec::new(),
     };
+    let first_node_id = active_nodes.first().map(|(node_id, ..)| node_id.clone());
+    let first_screen_id = project
+        .screens
+        .first()
+        .map(|screen| screen.id().to_string());
 
     let effect_rows = Rc::clone(&row_mounted);
     use_effect(move || {
+        let _selection_revision = bridge::SELECTION_REVISION();
+        let _document_revision = bridge::DOCUMENT_REVISION();
+        let _mount_revision = node_mount_revision();
         let Some(selected) = bridge::SELECTED_NODE() else {
-            *last_revealed.borrow_mut() = None;
             return;
         };
         let Some(container) = list_mounted.read().clone() else {
             return;
         };
-        let Some(row) = effect_rows.borrow().get(&selected).cloned() else {
+        let project = bridge::project();
+        let screen_id = bridge::active_screen().unwrap_or_else(|| project.startup_screen.clone());
+        let Some(first_node_id) = project.screen(&screen_id).and_then(|screen| match screen {
+            Screen::TwoD { nodes, .. } => nodes.first().map(|node| node.id.clone()),
+            Screen::ThreeD { nodes, .. } => nodes.first().map(|node| node.id.clone()),
+        }) else {
             return;
         };
-        if last_revealed.borrow().as_deref() == Some(selected.as_str()) {
+        let rows = effect_rows.borrow();
+        let Some(row) = rows.get(&(screen_id.clone(), selected)).cloned() else {
             return;
-        }
-        *last_revealed.borrow_mut() = Some(selected);
-        reveal_node_row(container, row);
+        };
+        let Some(anchor) = rows.get(&(screen_id, first_node_id)).cloned() else {
+            return;
+        };
+        drop(rows);
+        reveal_scroll_row(container, anchor, row);
+    });
+
+    let effect_tabs = Rc::clone(&screen_tab_mounted);
+    use_effect(move || {
+        let _selection_revision = bridge::SELECTION_REVISION();
+        let _document_revision = bridge::DOCUMENT_REVISION();
+        let _mount_revision = screen_mount_revision();
+        let Some(active) = bridge::ACTIVE_SCREEN() else {
+            return;
+        };
+        let Some(container) = screen_list_mounted.read().clone() else {
+            return;
+        };
+        let Some(first_screen_id) = bridge::project()
+            .screens
+            .first()
+            .map(|screen| screen.id().to_string())
+        else {
+            return;
+        };
+        let tabs = effect_tabs.borrow();
+        let Some(tab) = tabs.get(&active).cloned() else {
+            return;
+        };
+        let Some(anchor) = tabs.get(&first_screen_id).cloned() else {
+            return;
+        };
+        drop(tabs);
+        reveal_scroll_row(container, anchor, tab);
     });
 
     rsx! {
@@ -192,19 +245,41 @@ fn ScreenTree() -> Element {
                 }
             }
 
-            nav { class: "screen-list", aria_label: "画面切换",
+            nav {
+                class: "screen-list",
+                aria_label: "画面切换",
+                onmounted: move |event| screen_list_mounted.set(Some(event.data())),
                 for screen in project.screens.iter() {
                     {
                         let screen_id = screen.id().to_string();
                         let test_id = format!("screen-tab-{}", sanitize_test_id(&screen_id));
                         let is_active = screen_id == active_id;
                         let kind = if screen.is_two_d() { "2D" } else { "3D" };
+                        let mount_id = screen_id.clone();
+                        let anchor_id = first_screen_id.clone();
+                        let tab_mounted = Rc::clone(&screen_tab_mounted);
                         rsx! {
                             button {
                                 key: "{screen_id}",
                                 class: if is_active { "screen-tab is-active" } else { "screen-tab" },
                                 aria_current: if is_active { "page" } else { "false" },
                                 "data-testid": "{test_id}",
+                                onmounted: {
+                                    let mount_id = mount_id.clone();
+                                    let anchor_id = anchor_id.clone();
+                                    let tab_mounted = Rc::clone(&tab_mounted);
+                                    move |event| {
+                                        let mounted = event.data();
+                                        tab_mounted
+                                            .borrow_mut()
+                                            .insert(mount_id.clone(), mounted);
+                                        if bridge::active_screen().as_deref() == Some(mount_id.as_str())
+                                            || anchor_id.as_deref() == Some(mount_id.as_str())
+                                        {
+                                            *screen_mount_revision.write() += 1;
+                                        }
+                                    }
+                                },
                                 onclick: {
                                     let screen_id = screen_id.clone();
                                     move |_| bridge::select_screen(&screen_id)
@@ -231,6 +306,8 @@ fn ScreenTree() -> Element {
                         let is_selected = selected.contains(&node_id);
                         let mount_id = node_id.clone();
                         let row_mounted = Rc::clone(&row_mounted);
+                        let anchor_id = first_node_id.clone();
+                        let row_screen_id = active_id.clone();
                         rsx! {
                             li {
                                 key: "{node_id}",
@@ -239,15 +316,17 @@ fn ScreenTree() -> Element {
                                     "data-testid": "{test_id}",
                                     onmounted: {
                                         let mount_id = mount_id.clone();
+                                        let anchor_id = anchor_id.clone();
+                                        let row_screen_id = row_screen_id.clone();
                                         move |event| {
                                             let mounted = event.data();
                                             row_mounted
                                                 .borrow_mut()
-                                                .insert(mount_id.clone(), mounted.clone());
-                                            if bridge::selected_node().as_deref() == Some(mount_id.as_str())
-                                                && let Some(container) = list_mounted.read().clone()
+                                                .insert((row_screen_id.clone(), mount_id.clone()), mounted);
+                                            if anchor_id.as_deref() == Some(mount_id.as_str())
+                                                || bridge::selected_node().as_deref() == Some(mount_id.as_str())
                                             {
-                                                reveal_node_row(container, mounted);
+                                                *node_mount_revision.write() += 1;
                                             }
                                         }
                                     },
@@ -278,38 +357,65 @@ fn ScreenTree() -> Element {
     }
 }
 
-fn reveal_node_row(container: Rc<MountedData>, row: Rc<MountedData>) {
+fn reveal_scroll_row(container: Rc<MountedData>, anchor: Rc<MountedData>, row: Rc<MountedData>) {
     spawn(async move {
-        let (Ok(container_rect), Ok(row_rect), Ok(offset)) = (
+        let (Ok(container_rect), Ok(anchor_rect), Ok(row_rect), Ok(offset)) = (
             container.get_client_rect().await,
+            anchor.get_client_rect().await,
             row.get_client_rect().await,
             container.get_scroll_offset().await,
         ) else {
             return;
         };
-        let viewport_top = container_rect.origin.y;
-        let viewport_bottom = viewport_top + container_rect.size.height;
-        let row_top = row_rect.origin.y;
-        let row_bottom = row_top + row_rect.size.height;
-        let margin = 4.0;
-        let target_y = if row_top < viewport_top + margin {
-            offset.y + row_top - viewport_top - margin
-        } else if row_bottom > viewport_bottom - margin {
-            offset.y + row_bottom - viewport_bottom + margin
-        } else {
-            return;
-        };
+        // The anchor is the first row in the scroll content, so the difference between the two
+        // client rects is the target row's position in content coordinates. Using the container
+        // rect directly would double-count its scroll offset in Blitz.
+        let content_top = row_rect.origin.y - anchor_rect.origin.y;
         let max_scroll = match container.get_scroll_size().await {
-            Ok(size) => (size.height - container_rect.size.height).max(0.0),
-            Err(_) => target_y.max(0.0),
+            // Blitz native reports the scrollable overflow here, while the web backend reports
+            // the full content height. Using it as the upper bound works for both; `scroll`
+            // performs the final platform clamp.
+            Ok(size) => size.height.max(0.0),
+            Err(_) => f64::INFINITY,
+        };
+        let Some(target_y) = scroll_target_for_row(
+            offset.y,
+            container_rect.size.height,
+            content_top,
+            row_rect.size.height,
+            max_scroll,
+        ) else {
+            return;
         };
         let _ = container
             .scroll(
-                PixelsVector2D::new(offset.x, target_y.clamp(0.0, max_scroll)),
+                PixelsVector2D::new(offset.x, target_y),
                 ScrollBehavior::Instant,
             )
             .await;
     });
+}
+
+fn scroll_target_for_row(
+    offset_y: f64,
+    viewport_height: f64,
+    content_top: f64,
+    row_height: f64,
+    max_scroll: f64,
+) -> Option<f64> {
+    let margin = 4.0;
+    let content_bottom = content_top + row_height;
+    let visible_top = offset_y + margin;
+    let visible_bottom = offset_y + viewport_height - margin;
+    if content_top >= visible_top && content_bottom <= visible_bottom {
+        return None;
+    }
+    let target = if content_top < visible_top {
+        content_top - margin
+    } else {
+        content_bottom - viewport_height + margin
+    };
+    Some(target.clamp(0.0, max_scroll))
 }
 
 fn rename_screen(active_id: &str, name: &str) -> bool {
@@ -805,4 +911,41 @@ fn unused_binding_types() -> (
     Option<BindingTarget>,
 ) {
     (None, None, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scroll_target_for_row;
+
+    #[test]
+    fn visible_row_needs_no_scroll() {
+        assert_eq!(
+            scroll_target_for_row(100.0, 200.0, 120.0, 20.0, 500.0),
+            None
+        );
+    }
+
+    #[test]
+    fn row_below_viewport_scrolls_up_to_its_bottom_edge() {
+        assert_eq!(
+            scroll_target_for_row(0.0, 100.0, 250.0, 20.0, 500.0),
+            Some(174.0)
+        );
+    }
+
+    #[test]
+    fn row_above_viewport_scrolls_down_to_its_top_edge() {
+        assert_eq!(
+            scroll_target_for_row(200.0, 100.0, 50.0, 20.0, 500.0),
+            Some(46.0)
+        );
+    }
+
+    #[test]
+    fn target_scroll_is_clamped_to_the_scroll_range() {
+        assert_eq!(
+            scroll_target_for_row(0.0, 100.0, 900.0, 20.0, 300.0),
+            Some(300.0)
+        );
+    }
 }

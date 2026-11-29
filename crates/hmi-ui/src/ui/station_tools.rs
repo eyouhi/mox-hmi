@@ -74,7 +74,7 @@ pub fn StationComposer() -> Element {
             button {
                 class: "composer-open-station",
                 "data-testid": "open-station-composer",
-                title: "生成或打开 18 个可编辑专业页面",
+                title: "生成或打开 18 个专业：每个专业含 2D 工艺页与配套 3D 机房",
                 onclick: move |_| match bridge::open_station_pages() {
                     Ok(()) => focus_canvas(),
                     Err(error) => bridge::set_notice(NoticeLevel::Error, error),

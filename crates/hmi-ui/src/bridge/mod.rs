@@ -2,9 +2,9 @@ use dioxus::prelude::*;
 use hmi_core::{
     BackdropStyle, BarDirection, BatchCommandResult, ButtonAction, CommandResult, DeviceModel,
     DeviceNode, EditorCommand, EditorSession, EquipmentKind, FIRST_STATION_PAGE_ID, HexColor,
-    HmiError, ProjectDocument, Rect, STATION_PAGE_COUNT, Screen, TagSnapshot, TagValue,
-    TagValueType, TextAlign, UiNode, Widget2D, bas_demo, display_axis_to_scene, export_filename,
-    from_json, station_screens, to_json, unique_node_id,
+    HmiError, ProjectDocument, Rect, STATION_PAGE_COUNT, STATION_PAGE_IDS, Screen, TagSnapshot,
+    TagValue, TagValueType, TextAlign, UiNode, Widget2D, display_axis_to_scene, export_filename,
+    from_json, station_demo, station_screen_pairs, to_json, unique_node_id,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -304,6 +304,7 @@ impl DeleteFxEffect {
 
 pub static DOCUMENT_REVISION: GlobalSignal<u64> = Signal::global(|| 1);
 pub static TAG_REVISION: GlobalSignal<u64> = Signal::global(|| 1);
+pub static SELECTION_REVISION: GlobalSignal<u64> = Signal::global(|| 0);
 pub static SELECTED_NODE: GlobalSignal<Option<String>> = Signal::global(|| None);
 pub static SELECTED_NODES: GlobalSignal<Vec<String>> = Signal::global(Vec::new);
 pub static ACTIVE_SCREEN: GlobalSignal<Option<String>> = Signal::global(|| None);
@@ -392,16 +393,19 @@ pub fn initialize() -> Result<(), String> {
     SESSION.with(|slot| {
         let (project, warning, needs_save) = match storage::load_raw() {
             Ok(Some(raw)) => match from_json(&raw) {
-                Ok(project) => (project, None, false),
+                Ok(project) => {
+                    let (project, upgraded) = upgrade_legacy_station_project(project);
+                    (project, None, upgraded)
+                }
                 Err(error) => (
-                    bas_demo(),
-                    Some(format!("自动保存工程无效，已加载内置示例：{error}")),
+                    station_demo(),
+                    Some(format!("自动保存工程无效，已加载内置专业画面集：{error}")),
                     true,
                 ),
             },
-            Ok(None) => (bas_demo(), None, true),
+            Ok(None) => (station_demo(), None, true),
             Err(error) => (
-                bas_demo(),
+                station_demo(),
                 Some(format!("localStorage 不可用，工程只保存在内存中：{error}")),
                 true,
             ),
@@ -434,6 +438,34 @@ pub fn initialize() -> Result<(), String> {
         }
         Ok(())
     })
+}
+
+fn upgrade_legacy_station_project(mut project: ProjectDocument) -> (ProjectDocument, bool) {
+    if project.id != "project.bas_demo" {
+        return (project, false);
+    }
+    let has_station_pages = project
+        .screens
+        .iter()
+        .any(|screen| STATION_PAGE_IDS.contains(&screen.id()));
+    let has_legacy_demo_screens =
+        project.screen("screen.bas_2d").is_some() && project.screen("screen.bas_3d").is_some();
+    if !has_station_pages && !has_legacy_demo_screens {
+        return (project, false);
+    }
+
+    let mut changed = false;
+    for screen in station_screen_pairs(&project) {
+        if project.screen(screen.id()).is_none() {
+            project.screens.push(screen);
+            changed = true;
+        }
+    }
+    if project.startup_screen == "screen.bas_2d" || project.startup_screen.is_empty() {
+        project.startup_screen = FIRST_STATION_PAGE_ID.into();
+        changed = true;
+    }
+    (project, changed)
 }
 
 pub fn initialize_remote(
@@ -575,7 +607,7 @@ fn with_session<T>(f: impl FnOnce(&mut EditorSession) -> T) -> Result<T, String>
 }
 
 pub fn project() -> ProjectDocument {
-    with_session(|session| session.project().clone()).unwrap_or_else(|_| bas_demo())
+    with_session(|session| session.project().clone()).unwrap_or_else(|_| station_demo())
 }
 
 pub fn tag_snapshot() -> TagSnapshot {
@@ -725,6 +757,7 @@ fn prune_selection() {
 
 fn set_selection_signals(ids: Vec<String>) {
     let primary = ids.last().cloned();
+    *SELECTION_REVISION.write() += 1;
     if *SELECTED_NODES.read() != ids {
         *SELECTED_NODES.write() = ids;
     }
@@ -734,6 +767,21 @@ fn set_selection_signals(ids: Vec<String>) {
 }
 
 pub fn select_node(node_id: Option<String>) {
+    if let Some(node_id) = node_id.as_deref()
+        && let Some(screen_id) = project()
+            .screens
+            .iter()
+            .find(|screen| match screen {
+                Screen::TwoD { nodes, .. } => nodes.iter().any(|node| node.id == node_id),
+                Screen::ThreeD { nodes, .. } => nodes.iter().any(|node| node.id == node_id),
+            })
+            .map(|screen| screen.id().to_string())
+        && active_screen().as_deref() != Some(screen_id.as_str())
+    {
+        *ACTIVE_SCREEN.write() = Some(screen_id);
+        *CANVAS_TOOL.write() = CanvasTool::Select;
+        clear_scene_labels_3d();
+    }
     set_selection_signals(node_id.into_iter().collect());
 }
 
@@ -1694,7 +1742,7 @@ pub fn ensure_station_pages() -> Result<String, String> {
     let project = project();
     let mut commands = Vec::new();
     let mut created = 0usize;
-    for screen in station_screens(&project) {
+    for screen in station_screen_pairs(&project) {
         if project.screen(screen.id()).is_none() {
             commands.push(EditorCommand::AddScreen { screen });
             created += 1;
@@ -1715,12 +1763,12 @@ pub fn ensure_station_pages() -> Result<String, String> {
     if created > 0 {
         set_notice(
             NoticeLevel::Info,
-            format!("已生成 {created}/{STATION_PAGE_COUNT} 个可编辑专业页面，底部索引可直接跳转。"),
+            format!("已补齐 {created} 张画面：{STATION_PAGE_COUNT} 个专业，每页配套一张 3D 机房。"),
         );
     } else {
         set_notice(
             NoticeLevel::Info,
-            "已打开专业页面集：可继续绘制、选设备或绑定点位。",
+            "已打开专业画面集：18 个专业均含 2D 工艺页和配套 3D 机房。",
         );
     }
     Ok(FIRST_STATION_PAGE_ID.to_string())
@@ -2347,9 +2395,11 @@ mod tests {
     use super::{
         GamepadStatus, PALETTE_2D, PALETTE_3D, PLACEMENT_GAP, active_screen,
         device_footprint_radius, initialize, next_2d_placement, next_3d_position,
-        overlaps_nodes_2d, project, shutdown_for_tests,
+        overlaps_nodes_2d, project, shutdown_for_tests, upgrade_legacy_station_project,
     };
-    use hmi_core::{DeviceModel, DeviceNode, HexColor, Rect, UiNode, Widget2D};
+    use hmi_core::{
+        DeviceModel, DeviceNode, FIRST_STATION_PAGE_ID, HexColor, Rect, UiNode, Widget2D, bas_demo,
+    };
 
     #[test]
     fn initializes_outside_browser_runtime() {
@@ -2358,6 +2408,25 @@ mod tests {
         assert!(!project().screens.is_empty());
         assert!(active_screen().is_some());
         shutdown_for_tests();
+    }
+
+    #[test]
+    fn legacy_demo_is_upgraded_without_dropping_existing_screens() {
+        let (project, changed) = upgrade_legacy_station_project(bas_demo());
+        assert!(changed);
+        assert_eq!(project.startup_screen, FIRST_STATION_PAGE_ID);
+        assert!(project.screen("screen.bas_2d").is_some());
+        assert!(project.screen("screen.bas_3d").is_some());
+        assert!(
+            project
+                .screens
+                .iter()
+                .any(|screen| screen.id() == "screen.station.hvac_major.3d")
+        );
+        assert_eq!(project.screens.len(), 38);
+
+        let (_, changed_again) = upgrade_legacy_station_project(project);
+        assert!(!changed_again);
     }
 
     #[test]

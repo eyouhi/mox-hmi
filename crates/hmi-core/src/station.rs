@@ -1,11 +1,12 @@
 use crate::{
-    BackdropStyle, BarDirection, Binding, BindingMapping, BindingTarget, ButtonAction,
-    EquipmentKind, HexColor, ProjectDocument, Rect, Screen, TagValueType, TextAlign, UiNode,
-    Widget2D,
+    BackdropStyle, BarDirection, Binding, BindingMapping, BindingTarget, ButtonAction, DeviceModel,
+    DeviceNode, EquipmentKind, HexColor, ProjectDocument, Rect, Screen, TagValueType, TextAlign,
+    UiNode, Widget2D,
 };
 
 pub const STATION_PAGE_COUNT: usize = 18;
 pub const FIRST_STATION_PAGE_ID: &str = "screen.station.hvac_major";
+const STATION_3D_ID_SUFFIX: &str = ".3d";
 
 pub const STATION_PAGE_IDS: [&str; STATION_PAGE_COUNT] = [
     "screen.station.hvac_major",
@@ -62,8 +63,47 @@ struct PageSpec {
     cards: [CardSpec; 4],
 }
 
+#[derive(Clone, Copy)]
+enum SceneKind {
+    Ahu,
+    Fan,
+    Pump,
+    Duct,
+    Pipe,
+    Valve,
+    Chiller,
+    CoolingTower,
+    HeatExchanger,
+    ControlCabinet,
+}
+
+#[derive(Clone, Copy)]
+struct SceneDeviceSpec {
+    suffix: &'static str,
+    name: &'static str,
+    kind: SceneKind,
+    position: [f32; 3],
+    rotation_y: f32,
+}
+
 const fn card(label: &'static str, tag_id: &'static str) -> CardSpec {
     CardSpec { label, tag_id }
+}
+
+const fn scene(
+    suffix: &'static str,
+    name: &'static str,
+    kind: SceneKind,
+    position: [f32; 3],
+    rotation_y: f32,
+) -> SceneDeviceSpec {
+    SceneDeviceSpec {
+        suffix,
+        name,
+        kind,
+        position,
+        rotation_y,
+    }
 }
 
 const PAGES: [PageSpec; STATION_PAGE_COUNT] = [
@@ -337,6 +377,715 @@ const PAGES: [PageSpec; STATION_PAGE_COUNT] = [
             card("CO₂ 浓度", "bas.station.co2"),
         ],
     },
+];
+
+const SCENE_LAYOUTS: [&[SceneDeviceSpec]; STATION_PAGE_COUNT] = [
+    &[
+        scene(
+            "ahu",
+            "AHU-01 组合空调",
+            SceneKind::Ahu,
+            [-3.4, 1.1, -3.0],
+            0.0,
+        ),
+        scene(
+            "fan.supply",
+            "SF-01 送风机",
+            SceneKind::Fan,
+            [2.6, 0.75, -3.2],
+            0.0,
+        ),
+        scene(
+            "fan.return",
+            "EF-01 回风机",
+            SceneKind::Fan,
+            [4.8, 0.75, -2.2],
+            0.0,
+        ),
+        scene(
+            "chiller",
+            "CH-01 冷水机组",
+            SceneKind::Chiller,
+            [-3.0, 1.0, 2.7],
+            0.0,
+        ),
+        scene(
+            "valve",
+            "CHW-V 冷冻水阀",
+            SceneKind::Valve,
+            [0.8, 1.2, 2.6],
+            0.0,
+        ),
+        scene(
+            "cooling_tower",
+            "CT-01 冷却塔",
+            SceneKind::CoolingTower,
+            [3.2, 1.6, 2.8],
+            0.0,
+        ),
+        scene("duct", "送风主管", SceneKind::Duct, [1.0, 2.7, 0.0], 0.0),
+        scene(
+            "cabinet",
+            "CP-01 环控控制柜",
+            SceneKind::ControlCabinet,
+            [5.2, 1.0, 1.9],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "ahu",
+            "AHU-02 小系统空调",
+            SceneKind::Ahu,
+            [0.0, 1.1, -3.0],
+            0.0,
+        ),
+        scene(
+            "fan",
+            "SF-02 小系统送风机",
+            SceneKind::Fan,
+            [4.2, 0.75, -2.8],
+            0.0,
+        ),
+        scene(
+            "valve",
+            "CHW-V 冷冻水阀",
+            SceneKind::Valve,
+            [-4.0, 1.2, 2.4],
+            0.0,
+        ),
+        scene(
+            "cabinet",
+            "CP-02 小系统控制柜",
+            SceneKind::ControlCabinet,
+            [4.6, 1.0, 2.2],
+            0.0,
+        ),
+        scene(
+            "duct",
+            "小系统送风管",
+            SceneKind::Duct,
+            [-1.0, 2.6, 1.5],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "fan.west",
+            "TVF-W 隧道西送风机",
+            SceneKind::Fan,
+            [-5.5, 0.8, -3.0],
+            0.0,
+        ),
+        scene(
+            "fan.center",
+            "TVF-C 隧道中心风机",
+            SceneKind::Fan,
+            [0.0, 0.8, -3.5],
+            0.0,
+        ),
+        scene(
+            "fan.east",
+            "TVF-E 隧道东送风机",
+            SceneKind::Fan,
+            [5.5, 0.8, -3.0],
+            0.0,
+        ),
+        scene(
+            "valve",
+            "TV-V 隧道风阀",
+            SceneKind::Valve,
+            [3.7, 1.2, 2.6],
+            0.0,
+        ),
+        scene(
+            "duct",
+            "隧道通风主管",
+            SceneKind::Duct,
+            [0.0, 2.6, 0.8],
+            0.0,
+        ),
+        scene(
+            "cabinet",
+            "TV-CP 隧道通风控制柜",
+            SceneKind::ControlCabinet,
+            [-4.2, 1.0, 2.5],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "ahu",
+            "AHU-01 组合空调",
+            SceneKind::Ahu,
+            [-3.6, 1.1, -2.8],
+            0.0,
+        ),
+        scene(
+            "fan.supply",
+            "SF-01 送风机",
+            SceneKind::Fan,
+            [2.8, 0.8, -3.2],
+            0.0,
+        ),
+        scene(
+            "fan.return",
+            "EF-01 回风机",
+            SceneKind::Fan,
+            [5.0, 0.8, -1.1],
+            0.0,
+        ),
+        scene(
+            "valve.fresh",
+            "F-V 新风阀",
+            SceneKind::Valve,
+            [-3.2, 1.2, 2.2],
+            0.0,
+        ),
+        scene(
+            "valve.return",
+            "R-V 回风阀",
+            SceneKind::Valve,
+            [0.2, 1.2, 2.3],
+            0.0,
+        ),
+        scene(
+            "cabinet",
+            "MC-CP 模式控制柜",
+            SceneKind::ControlCabinet,
+            [4.8, 1.0, 2.2],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "esc.1",
+            "ESC-01 站厅扶梯控制柜",
+            SceneKind::ControlCabinet,
+            [-5.2, 1.0, -2.5],
+            0.0,
+        ),
+        scene(
+            "esc.2",
+            "ESC-02 站台扶梯控制柜",
+            SceneKind::ControlCabinet,
+            [-1.8, 1.0, -2.5],
+            0.0,
+        ),
+        scene(
+            "eps",
+            "EPS-01 应急电源柜",
+            SceneKind::ControlCabinet,
+            [1.8, 1.0, -2.5],
+            0.0,
+        ),
+        scene(
+            "cabinet",
+            "CP-01 扶梯环控柜",
+            SceneKind::ControlCabinet,
+            [5.2, 1.0, -2.5],
+            0.0,
+        ),
+        scene(
+            "fan",
+            "ES-F 扶梯区排风机",
+            SceneKind::Fan,
+            [0.0, 0.8, 2.4],
+            0.0,
+        ),
+        scene(
+            "valve",
+            "ES-V 防火阀",
+            SceneKind::Valve,
+            [4.2, 1.2, 2.6],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "env",
+            "ENV-01 环境采集柜",
+            SceneKind::ControlCabinet,
+            [-5.0, 1.0, -2.5],
+            0.0,
+        ),
+        scene(
+            "sensor",
+            "SNS-01 传感器机柜",
+            SceneKind::ControlCabinet,
+            [5.0, 1.0, -2.5],
+            0.0,
+        ),
+        scene(
+            "ahu",
+            "AHU-01 环境空调",
+            SceneKind::Ahu,
+            [0.0, 1.1, -2.6],
+            0.0,
+        ),
+        scene(
+            "fan",
+            "SNS-F 采样风机",
+            SceneKind::Fan,
+            [0.0, 0.8, 2.4],
+            0.0,
+        ),
+        scene(
+            "valve",
+            "SNS-V 采样风阀",
+            SceneKind::Valve,
+            [4.0, 1.2, 2.5],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "light.a",
+            "LT-01 站厅照明柜",
+            SceneKind::ControlCabinet,
+            [-5.2, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "light.b",
+            "LT-02 站台照明柜",
+            SceneKind::ControlCabinet,
+            [-1.8, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "light.c",
+            "LT-03 设备区照明柜",
+            SceneKind::ControlCabinet,
+            [1.8, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "emergency",
+            "LT-E 应急照明柜",
+            SceneKind::ControlCabinet,
+            [5.2, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "cabinet",
+            "LT-CP 智能照明控制柜",
+            SceneKind::ControlCabinet,
+            [0.0, 1.0, 2.5],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "pump.chw.1",
+            "CHWP-01 冷冻水泵",
+            SceneKind::Pump,
+            [-4.8, 0.55, -2.4],
+            0.0,
+        ),
+        scene(
+            "pump.chw.2",
+            "CHWP-02 冷冻水泵",
+            SceneKind::Pump,
+            [-1.8, 0.55, -2.4],
+            0.0,
+        ),
+        scene(
+            "heat_exchanger",
+            "HX-01 板式换热器",
+            SceneKind::HeatExchanger,
+            [3.4, 0.85, -2.0],
+            0.0,
+        ),
+        scene(
+            "chiller",
+            "CH-01 冷水机组",
+            SceneKind::Chiller,
+            [-3.8, 1.0, 2.6],
+            0.0,
+        ),
+        scene(
+            "valve",
+            "CHW-V 冷冻水阀",
+            SceneKind::Valve,
+            [2.5, 1.2, 2.4],
+            0.0,
+        ),
+        scene("pipe", "冷冻水主管", SceneKind::Pipe, [0.0, 1.2, 2.9], 0.0),
+    ],
+    &[
+        scene(
+            "fan.exhaust",
+            "SEF-01 排烟风机",
+            SceneKind::Fan,
+            [-4.0, 0.8, -2.6],
+            0.0,
+        ),
+        scene(
+            "fan.supply",
+            "SFF-01 补风机",
+            SceneKind::Fan,
+            [3.8, 0.8, -2.6],
+            0.0,
+        ),
+        scene(
+            "valve.a",
+            "FSD-01 防火阀",
+            SceneKind::Valve,
+            [-1.4, 1.2, 0.2],
+            0.0,
+        ),
+        scene(
+            "valve.b",
+            "FSD-02 排烟阀",
+            SceneKind::Valve,
+            [1.6, 1.2, 0.2],
+            0.0,
+        ),
+        scene("duct", "消防风管", SceneKind::Duct, [0.0, 2.7, 2.2], 0.0),
+        scene(
+            "cabinet",
+            "FS-CP 防火阀控制柜",
+            SceneKind::ControlCabinet,
+            [5.4, 1.0, 2.4],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "pipe",
+            "远传水表主管",
+            SceneKind::Pipe,
+            [-4.2, 1.3, 0.0],
+            0.0,
+        ),
+        scene(
+            "valve.in",
+            "WM-V 进水阀",
+            SceneKind::Valve,
+            [-1.8, 1.3, 0.0],
+            0.0,
+        ),
+        scene(
+            "valve.out",
+            "WM-V 出水阀",
+            SceneKind::Valve,
+            [1.6, 1.3, 0.0],
+            0.0,
+        ),
+        scene(
+            "cabinet",
+            "WM-01 远传水表柜",
+            SceneKind::ControlCabinet,
+            [4.8, 1.0, -1.7],
+            0.0,
+        ),
+        scene(
+            "pump",
+            "WM-P 水表间排水泵",
+            SceneKind::Pump,
+            [-4.0, 0.55, 3.0],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "meter.hv",
+            "EM-01 高压计量柜",
+            SceneKind::ControlCabinet,
+            [-5.2, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "meter.lv",
+            "EM-02 低压计量柜",
+            SceneKind::ControlCabinet,
+            [-1.8, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "meter.remote",
+            "EM-03 远传电表柜",
+            SceneKind::ControlCabinet,
+            [1.8, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "meter.harmonic",
+            "EM-04 谐波监测柜",
+            SceneKind::ControlCabinet,
+            [5.2, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "cabinet",
+            "EM-CP 配电控制柜",
+            SceneKind::ControlCabinet,
+            [0.0, 1.0, 2.5],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "fire.power",
+            "FPS-01 消防电源柜",
+            SceneKind::ControlCabinet,
+            [-4.8, 1.0, -2.3],
+            0.0,
+        ),
+        scene(
+            "fire.ats",
+            "ATS-01 双切电源箱",
+            SceneKind::ControlCabinet,
+            [0.0, 1.0, -2.6],
+            0.0,
+        ),
+        scene(
+            "fire.pump",
+            "FPC-01 消防泵控制柜",
+            SceneKind::ControlCabinet,
+            [4.8, 1.0, -2.3],
+            0.0,
+        ),
+        scene(
+            "pump",
+            "FIRE-P 消防泵",
+            SceneKind::Pump,
+            [0.0, 0.55, 2.5],
+            0.0,
+        ),
+        scene(
+            "valve",
+            "FIRE-V 消防阀",
+            SceneKind::Valve,
+            [4.2, 1.2, 2.4],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "eva.a",
+            "EVA-01 站厅疏散柜",
+            SceneKind::ControlCabinet,
+            [-5.2, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "eva.b",
+            "EVA-02 站台疏散柜",
+            SceneKind::ControlCabinet,
+            [-1.8, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "eva.c",
+            "EVA-03 区间疏散柜",
+            SceneKind::ControlCabinet,
+            [1.8, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "pa",
+            "PA-01 应急广播柜",
+            SceneKind::ControlCabinet,
+            [5.2, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "fan",
+            "EVA-F 疏散区排风机",
+            SceneKind::Fan,
+            [0.0, 0.8, 2.5],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "ahu",
+            "VRV-01 新风机组",
+            SceneKind::Ahu,
+            [-3.2, 1.1, -2.8],
+            0.0,
+        ),
+        scene(
+            "fan.a",
+            "VRV-F01 室内风机",
+            SceneKind::Fan,
+            [2.8, 0.8, -3.0],
+            0.0,
+        ),
+        scene(
+            "fan.b",
+            "VRV-F02 室内风机",
+            SceneKind::Fan,
+            [5.0, 0.8, -0.8],
+            0.0,
+        ),
+        scene(
+            "valve.a",
+            "VRV-V01 冷媒阀",
+            SceneKind::Valve,
+            [-3.5, 1.2, 2.3],
+            0.0,
+        ),
+        scene(
+            "valve.b",
+            "VRV-V02 冷媒阀",
+            SceneKind::Valve,
+            [0.2, 1.2, 2.4],
+            0.0,
+        ),
+        scene(
+            "cabinet",
+            "VRV-CP 多联机控制柜",
+            SceneKind::ControlCabinet,
+            [4.8, 1.0, 2.2],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "ats.a",
+            "ATS-01 站厅双切箱",
+            SceneKind::ControlCabinet,
+            [-5.2, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "ats.b",
+            "ATS-02 站台双切箱",
+            SceneKind::ControlCabinet,
+            [-1.8, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "mains",
+            "DP-01 市电进线柜",
+            SceneKind::ControlCabinet,
+            [1.8, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "backup",
+            "DP-02 备电进线柜",
+            SceneKind::ControlCabinet,
+            [5.2, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "cabinet",
+            "ATS-CP 双电源控制柜",
+            SceneKind::ControlCabinet,
+            [0.0, 1.0, 2.5],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "efm",
+            "EFM-01 电气火灾监控柜",
+            SceneKind::ControlCabinet,
+            [-4.8, 1.0, -2.2],
+            0.0,
+        ),
+        scene(
+            "leak",
+            "LKR-01 漏电火灾监控柜",
+            SceneKind::ControlCabinet,
+            [0.0, 1.0, -2.5],
+            0.0,
+        ),
+        scene(
+            "linkage",
+            "FAS-01 消防联动控制柜",
+            SceneKind::ControlCabinet,
+            [4.8, 1.0, -2.2],
+            0.0,
+        ),
+        scene(
+            "valve",
+            "EFM-V 消防切断阀",
+            SceneKind::Valve,
+            [0.0, 1.2, 2.3],
+            0.0,
+        ),
+        scene("pipe", "消防水管", SceneKind::Pipe, [0.0, 1.3, 2.8], 0.0),
+    ],
+    &[
+        scene(
+            "fan.west",
+            "CPF-W 西端旁通风机",
+            SceneKind::Fan,
+            [-4.2, 0.8, -2.5],
+            0.0,
+        ),
+        scene(
+            "fan.east",
+            "CPF-E 东端旁通风机",
+            SceneKind::Fan,
+            [4.2, 0.8, -2.5],
+            0.0,
+        ),
+        scene(
+            "valve",
+            "CP-V 旁通道风阀",
+            SceneKind::Valve,
+            [0.0, 1.2, 0.0],
+            0.0,
+        ),
+        scene("pipe", "旁通道水管", SceneKind::Pipe, [0.0, 1.2, 2.8], 0.0),
+        scene(
+            "cabinet",
+            "CP-CP 旁通道控制柜",
+            SceneKind::ControlCabinet,
+            [5.0, 1.0, 2.4],
+            0.0,
+        ),
+    ],
+    &[
+        scene(
+            "rack.a",
+            "COM-01 核心通信柜",
+            SceneKind::ControlCabinet,
+            [-5.2, 1.0, -2.7],
+            0.0,
+        ),
+        scene(
+            "rack.b",
+            "COM-02 无线通信柜",
+            SceneKind::ControlCabinet,
+            [-1.8, 1.0, -2.7],
+            0.0,
+        ),
+        scene(
+            "rack.c",
+            "COM-03 视频监控柜",
+            SceneKind::ControlCabinet,
+            [1.8, 1.0, -2.7],
+            0.0,
+        ),
+        scene(
+            "rack.d",
+            "COM-04 信号 ATS 柜",
+            SceneKind::ControlCabinet,
+            [5.2, 1.0, -2.7],
+            0.0,
+        ),
+        scene(
+            "core",
+            "COM-05 核心交换柜",
+            SceneKind::ControlCabinet,
+            [0.0, 1.0, 2.3],
+            0.0,
+        ),
+        scene(
+            "fan",
+            "COM-F 通信机房风机",
+            SceneKind::Fan,
+            [4.2, 0.8, 2.4],
+            0.0,
+        ),
+    ],
 ];
 
 fn hx(value: &str) -> HexColor {
@@ -840,12 +1589,179 @@ impl<'a> PageBuilder<'a> {
     }
 }
 
+fn rotation_range_bindings(
+    project: &ProjectDocument,
+    tag_id: &str,
+    input_min: f32,
+    input_max: f32,
+    output_max: f32,
+) -> Vec<Binding> {
+    if project.tag(tag_id).is_none() {
+        return Vec::new();
+    }
+    vec![Binding {
+        tag_id: tag_id.into(),
+        target: BindingTarget::RotationSpeed,
+        mapping: BindingMapping::Range {
+            input_min,
+            input_max,
+            output_min: 0.0,
+            output_max,
+            clamp: true,
+        },
+    }]
+}
+
+fn scene_bindings(project: &ProjectDocument, kind: SceneKind) -> Vec<Binding> {
+    match kind {
+        SceneKind::Ahu => bool_color_bindings(project, "bas.supply_fan.run", "#2b8ba8", "#173744"),
+        SceneKind::Fan => {
+            let mut bindings =
+                bool_color_bindings(project, "bas.supply_fan.run", "#2aa38f", "#173c3b");
+            bindings.extend(rotation_range_bindings(
+                project,
+                "bas.supply_fan.freq",
+                0.0,
+                50.0,
+                12.0,
+            ));
+            bindings
+        }
+        SceneKind::Pump => {
+            bool_color_bindings(project, "bas.chilled_pump.run", "#2b8f89", "#173b3d")
+        }
+        SceneKind::Valve => {
+            rotation_range_bindings(project, "bas.ahu.valve.opening", 0.0, 100.0, 90.0)
+        }
+        SceneKind::Chiller => {
+            bool_color_bindings(project, "bas.chilled_pump.run", "#2b8f89", "#173b3d")
+        }
+        SceneKind::CoolingTower => {
+            rotation_range_bindings(project, "bas.supply_fan.freq", 0.0, 50.0, 15.0)
+        }
+        SceneKind::HeatExchanger => {
+            bool_color_bindings(project, "bas.chilled_pump.run", "#2b8f89", "#173b3d")
+        }
+        SceneKind::Duct | SceneKind::Pipe | SceneKind::ControlCabinet => Vec::new(),
+    }
+}
+
+fn scene_model(kind: SceneKind) -> DeviceModel {
+    match kind {
+        SceneKind::Ahu => DeviceModel::Ahu {
+            size: [3.6, 2.2, 2.0],
+            color: hx("#23434d"),
+        },
+        SceneKind::Fan => DeviceModel::Fan {
+            size: [1.5, 1.5, 1.5],
+            color: hx("#264850"),
+        },
+        SceneKind::Pump => DeviceModel::Pump {
+            size: [1.2, 1.0, 1.0],
+            color: hx("#31505a"),
+        },
+        SceneKind::Duct => DeviceModel::Duct {
+            length: 7.0,
+            diameter: 0.75,
+            color: hx("#2d6d77"),
+        },
+        SceneKind::Pipe => DeviceModel::Pipe {
+            length: 7.0,
+            diameter: 0.28,
+            color: hx("#2d6d77"),
+        },
+        SceneKind::Valve => DeviceModel::Valve {
+            size: 0.7,
+            color: hx("#3b7683"),
+        },
+        SceneKind::Chiller => DeviceModel::Chiller {
+            size: [3.2, 2.0, 2.2],
+            color: hx("#23434d"),
+        },
+        SceneKind::CoolingTower => DeviceModel::CoolingTower {
+            size: [2.2, 3.2, 2.2],
+            color: hx("#264850"),
+        },
+        SceneKind::HeatExchanger => DeviceModel::HeatExchanger {
+            size: [2.4, 1.6, 1.2],
+            color: hx("#31505a"),
+        },
+        SceneKind::ControlCabinet => DeviceModel::ControlCabinet {
+            size: [1.4, 2.0, 0.9],
+            color: hx("#2b4a54"),
+        },
+    }
+}
+
+fn station_3d_page(project: &ProjectDocument, index: usize, spec: &PageSpec) -> Screen {
+    let nodes = SCENE_LAYOUTS[index]
+        .iter()
+        .map(|device_spec| DeviceNode {
+            id: format!("station3d.{}.{}", spec.key, device_spec.suffix),
+            name: device_spec.name.into(),
+            position: device_spec.position,
+            rotation_deg: [0.0, device_spec.rotation_y, 0.0],
+            scale: [1.0, 1.0, 1.0],
+            visible: true,
+            locked: false,
+            label: Some(device_spec.name.into()),
+            model: scene_model(device_spec.kind),
+            bindings: scene_bindings(project, device_spec.kind),
+        })
+        .collect();
+
+    Screen::ThreeD {
+        id: station_3d_page_id(spec.id).expect("station page IDs are always paired"),
+        name: format!("{} · 3D", spec.name),
+        background: hx(BG),
+        nodes,
+    }
+}
+
 pub fn station_screens(project: &ProjectDocument) -> Vec<Screen> {
     PAGES
         .iter()
         .enumerate()
         .map(|(index, spec)| station_page(project, index, spec))
         .collect()
+}
+
+pub fn station_3d_screens(project: &ProjectDocument) -> Vec<Screen> {
+    PAGES
+        .iter()
+        .enumerate()
+        .map(|(index, spec)| station_3d_page(project, index, spec))
+        .collect()
+}
+
+pub fn station_screen_pairs(project: &ProjectDocument) -> Vec<Screen> {
+    station_screens(project)
+        .into_iter()
+        .zip(station_3d_screens(project))
+        .flat_map(|(two_d, three_d)| [two_d, three_d])
+        .collect()
+}
+
+pub fn station_3d_page_id(screen_id: &str) -> Option<String> {
+    STATION_PAGE_IDS
+        .contains(&screen_id)
+        .then(|| format!("{screen_id}{STATION_3D_ID_SUFFIX}"))
+}
+
+pub fn station_2d_page_id(screen_id: &str) -> Option<&str> {
+    let page_id = screen_id.strip_suffix(STATION_3D_ID_SUFFIX)?;
+    STATION_PAGE_IDS.contains(&page_id).then_some(page_id)
+}
+
+pub fn station_demo() -> ProjectDocument {
+    let mut project = crate::demo::bas_demo();
+    let mut screens = station_screen_pairs(&project);
+    screens.extend(project.screens);
+    project.id = "project.station_demo".into();
+    project.name = "裕安站 BAS 专业画面集".into();
+    project.startup_screen = FIRST_STATION_PAGE_ID.into();
+    project.screens = screens;
+    project
 }
 
 fn station_page(project: &ProjectDocument, index: usize, spec: &PageSpec) -> Screen {
@@ -863,7 +1779,7 @@ fn station_page(project: &ProjectDocument, index: usize, spec: &PageSpec) -> Scr
     page.text(
         "title",
         "页面标题",
-        rect(42.0, 12.0, 840.0, 44.0),
+        rect(42.0, 12.0, 680.0, 44.0),
         &format!("裕安站 · {}", spec.name),
         28.0,
         TEXT,
@@ -872,7 +1788,7 @@ fn station_page(project: &ProjectDocument, index: usize, spec: &PageSpec) -> Scr
     page.text(
         "subtitle",
         "页面副标题",
-        rect(44.0, 58.0, 840.0, 20.0),
+        rect(44.0, 58.0, 680.0, 20.0),
         &format!(
             "YU'AN STATION / LINE 22 / {:02} / {:02}  ·  {}",
             index + 1,
@@ -889,6 +1805,14 @@ fn station_page(project: &ProjectDocument, index: usize, spec: &PageSpec) -> Scr
         &[[42.0, 86.0], [882.0, 86.0]],
         1.0,
         FRAME,
+    );
+    page.button(
+        "open.3d",
+        "3D 机房",
+        ButtonAction::Navigate {
+            screen_id: station_3d_page_id(spec.id).expect("station page IDs are always paired"),
+        },
+        rect(744.0, 20.0, 120.0, 36.0),
     );
     for (card_index, card_spec) in spec.cards.into_iter().enumerate() {
         page.card(
@@ -3398,18 +4322,18 @@ mod tests {
     #[test]
     fn station_page_set_has_eighteen_navigable_disciplines() {
         let project = bas_demo();
-        let screens = station_screens(&project);
-        assert_eq!(screens.len(), STATION_PAGE_COUNT);
+        let screens = station_screen_pairs(&project);
+        assert_eq!(screens.len(), STATION_PAGE_COUNT * 2);
 
         let ids = screens
             .iter()
             .map(|screen| screen.id().to_string())
             .collect::<HashSet<_>>();
-        assert_eq!(ids.len(), STATION_PAGE_COUNT);
+        assert_eq!(ids.len(), STATION_PAGE_COUNT * 2);
         assert!(!ids.contains("screen.station_overview"));
 
-        for (index, screen) in screens.iter().enumerate() {
-            let Screen::TwoD { id, nodes, .. } = screen else {
+        for index in 0..STATION_PAGE_COUNT {
+            let Screen::TwoD { id, nodes, .. } = &screens[index * 2] else {
                 panic!("station page must be 2D");
             };
             assert_eq!(id, STATION_PAGE_IDS[index]);
@@ -3442,13 +4366,75 @@ mod tests {
                     _ => None,
                 })
                 .collect::<Vec<_>>();
-            assert_eq!(targets.len(), STATION_PAGE_COUNT);
+            assert_eq!(targets.len(), STATION_PAGE_COUNT + 1);
             assert!(targets.iter().all(|target| ids.contains(*target)));
+            assert!(targets.contains(&station_3d_page_id(id).unwrap().as_str()));
+
+            let Screen::ThreeD {
+                id: three_d_id,
+                nodes: three_d_nodes,
+                ..
+            } = &screens[index * 2 + 1]
+            else {
+                panic!("station page must have a paired 3D scene");
+            };
+            assert_eq!(three_d_id, &station_3d_page_id(id).unwrap());
+            assert!(
+                (4..=8).contains(&three_d_nodes.len()),
+                "3D page {three_d_id} should contain 4-8 devices"
+            );
+            assert!(three_d_nodes.iter().all(|node| node.visible));
         }
 
         let mut project = project;
         project.screens.extend(screens);
         validate_project(&project).expect("generated station pages must validate");
+    }
+
+    #[test]
+    fn station_pair_ids_round_trip() {
+        for page_id in STATION_PAGE_IDS {
+            let three_d_id = station_3d_page_id(page_id).expect("2D page has a 3D pair");
+            assert_eq!(station_2d_page_id(&three_d_id), Some(page_id));
+            assert!(station_3d_page_id(&three_d_id).is_none());
+            assert!(station_2d_page_id(page_id).is_none());
+        }
+        assert!(station_3d_page_id("screen.bas_2d").is_none());
+    }
+
+    #[test]
+    fn station_demo_is_the_station_default_with_legacy_screens_retained() {
+        let project = station_demo();
+        validate_project(&project).expect("station demo must validate");
+        assert_eq!(project.startup_screen, FIRST_STATION_PAGE_ID);
+        assert_eq!(project.screens.len(), STATION_PAGE_COUNT * 2 + 2);
+        assert_eq!(
+            project
+                .screens
+                .iter()
+                .filter(|screen| screen.is_two_d() && STATION_PAGE_IDS.contains(&screen.id()))
+                .count(),
+            STATION_PAGE_COUNT
+        );
+        assert_eq!(
+            project
+                .screens
+                .iter()
+                .filter(|screen| !screen.is_two_d())
+                .count(),
+            STATION_PAGE_COUNT + 1
+        );
+        assert!(project.screen("screen.bas_2d").is_some());
+        assert!(project.screen("screen.bas_3d").is_some());
+
+        for page_id in STATION_PAGE_IDS {
+            let Some(Screen::ThreeD { nodes, .. }) =
+                project.screen(&station_3d_page_id(page_id).unwrap())
+            else {
+                panic!("missing 3D page for {page_id}");
+            };
+            assert!(nodes.len() >= 4);
+        }
     }
 
     #[test]

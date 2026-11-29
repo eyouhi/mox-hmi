@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 #[cfg(feature = "server")]
-use hmi_core::{TagSimulation, TagSnapshot, bas_demo, from_json};
+use hmi_core::{TagSimulation, TagSnapshot, from_json, station_demo};
 #[cfg(feature = "server")]
 use std::{
     path::{Path, PathBuf},
@@ -373,7 +373,7 @@ fn load_runner_project_from_path(path: PathBuf) -> Result<LoadedRunnerProject, S
         );
         tracing::warn!("{message}");
         return Ok(LoadedRunnerProject {
-            project: bas_demo(),
+            project: station_demo(),
             notice: Some(message),
         });
     }
@@ -408,7 +408,7 @@ fn runner_project_path() -> PathBuf {
 #[cfg(all(test, feature = "server"))]
 mod tests {
     use super::{RunnerHub, RunnerTagFrame, load_runner_project_from_path};
-    use hmi_core::{TagSimulation, bas_demo};
+    use hmi_core::{TagSimulation, bas_demo, station_demo};
     use std::path::PathBuf;
 
     #[test]
@@ -443,7 +443,7 @@ mod tests {
             std::process::id()
         ));
         let loaded = load_runner_project_from_path(path.clone()).unwrap();
-        assert_eq!(loaded.project.id, bas_demo().id);
+        assert_eq!(loaded.project.id, station_demo().id);
         assert!(
             loaded
                 .notice

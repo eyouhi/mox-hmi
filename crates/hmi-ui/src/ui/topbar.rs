@@ -102,7 +102,7 @@ pub fn Topbar() -> Element {
                 button {
                     class: "toolbar-button toolbar-button-composer",
                     "data-testid": "station-composer-open",
-                    title: "生成或打开 18 个可绘制、可绑定点的专业页面",
+                    title: "生成或打开 18 个专业：每个专业含 2D 工艺页与配套 3D 机房",
                     onclick: move |_| {
                         if let Err(error) = bridge::open_station_pages() {
                             bridge::set_notice(NoticeLevel::Error, error);

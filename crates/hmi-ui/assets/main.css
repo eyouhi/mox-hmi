@@ -474,7 +474,16 @@ button { color: inherit; }
 .screen-create-option strong { font-size: 0.71875rem; }
 .screen-create-option small { margin-top: 0.125rem; color: var(--muted-2); font-size: 0.625rem; }
 
-nav.screen-list { display: grid; gap: 0.25rem; }
+nav.screen-list {
+  display: grid;
+  gap: 0.25rem;
+  max-height: min(18rem, 32vh);
+  overflow-y: auto;
+  padding-right: 0.125rem;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--control-border) transparent;
+  scrollbar-width: thin;
+}
 
 .screen-tab {
   display: flex;
@@ -525,7 +534,14 @@ nav.screen-list { display: grid; gap: 0.25rem; }
   padding: 0;
 }
 
-ul.node-list { display: grid; gap: 0.0625rem; margin-top: 0.5rem; max-height: 13.5rem; overflow-y: auto; }
+ul.node-list {
+  display: grid;
+  gap: 0.0625rem;
+  margin-top: 0.5rem;
+  max-height: 13.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 
 .node-row {
   display: flex;

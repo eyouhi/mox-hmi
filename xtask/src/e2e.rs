@@ -782,6 +782,8 @@ impl Harness {
         self.wait_text("save-status", "已保存", Duration::from_secs(10))?;
         let before = self.eval_string("localStorage.getItem('mox-hmi.project.v1')")?;
         ensure!(!before.is_empty(), "保存项目为空");
+        self.click("screen-tab-screen-bas-2d")?;
+        self.wait_text("scene-mode", "2D", Duration::from_secs(5))?;
         self.click("run-button")?;
         self.wait_visible("run-shell", Duration::from_secs(5))?;
         self.wait_absent("inspector", Duration::from_secs(5))?;
@@ -1726,6 +1728,18 @@ impl Harness {
             "默认工业项目名称缺失"
         );
         ensure!(
+            self.count("screen-tab-screen-station-hvac-major")? == 1,
+            "缺少默认环控大系统 2D 画面"
+        );
+        ensure!(
+            self.count("screen-tab-screen-station-hvac-major-3d")? == 1,
+            "环控大系统缺少配套 3D 画面"
+        );
+        ensure!(
+            self.attr("screen-tab-screen-station-hvac-major", "aria-current")? == "page",
+            "默认启动画面不是环控大系统"
+        );
+        ensure!(
             self.count("screen-tab-screen-bas-2d")? == 1,
             "缺少默认 2D 画面"
         );
@@ -1733,6 +1747,11 @@ impl Harness {
             self.count("screen-tab-screen-bas-3d")? == 1,
             "缺少默认 3D 画面"
         );
+        self.wait_text("scene-mode", "2D", Duration::from_secs(5))?;
+
+        self.click("screen-tab-screen-station-hvac-major-3d")?;
+        self.wait_text("scene-mode", "3D", Duration::from_secs(5))?;
+        self.click("screen-tab-screen-station-hvac-major")?;
         self.wait_text("scene-mode", "2D", Duration::from_secs(5))?;
 
         self.click("screen-tab-screen-bas-3d")?;

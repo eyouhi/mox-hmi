@@ -1,7 +1,7 @@
 use super::common::sanitize_test_id;
 use crate::bridge::{self, EngineStatus, WorkspaceMode};
 use dioxus::prelude::*;
-use hmi_core::{ButtonAction, TagValue, format_tag_value};
+use hmi_core::{ButtonAction, TagValue, format_tag_value, station_2d_page_id, station_3d_page_id};
 
 #[component]
 pub fn DeviceLabels3D() -> Element {
@@ -42,8 +42,22 @@ pub fn RuntimeTopbar() -> Element {
     });
 
     let active_id = bridge::active_screen().unwrap_or_else(|| project.startup_screen.clone());
-    let screen_2d = project.screens.iter().find(|screen| screen.is_two_d());
-    let screen_3d = project.screens.iter().find(|screen| !screen.is_two_d());
+    let active_screen = project.screen(&active_id);
+    let active_is_2d = active_screen.is_some_and(|screen| screen.is_two_d());
+    let paired_2d = station_2d_page_id(&active_id).and_then(|id| project.screen(id));
+    let paired_3d = station_3d_page_id(&active_id).and_then(|id| project.screen(&id));
+    let screen_2d = if active_is_2d {
+        active_screen
+    } else {
+        paired_2d
+    }
+    .or_else(|| project.screens.iter().find(|screen| screen.is_two_d()));
+    let screen_3d = if !active_is_2d {
+        active_screen
+    } else {
+        paired_3d
+    }
+    .or_else(|| project.screens.iter().find(|screen| !screen.is_two_d()));
     let screen_count = project.screens.len();
     let active_index = project
         .screens
