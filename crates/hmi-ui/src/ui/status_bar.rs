@@ -4,16 +4,25 @@ use dioxus::prelude::*;
 #[component]
 pub fn StatusBar() -> Element {
     let _ = bridge::DOCUMENT_REVISION();
-    let _ = bridge::TAG_REVISION();
     let _ = bridge::ACTIVE_SCREEN();
     let _ = bridge::SELECTED_NODE();
-    let project = bridge::project();
-    let active_id = bridge::active_screen().unwrap_or_else(|| project.startup_screen.clone());
-    let screen = project.screen(&active_id);
-    let kind = screen
-        .map(|screen| if screen.is_two_d() { "2D" } else { "3D" })
-        .unwrap_or("—");
-    let screen_name = screen.map(|screen| screen.name()).unwrap_or("未选择");
+    // 状态栏不显示 Tag 数值：只借用工程读取当前画面的名称与类型，
+    // 既不订阅 4 Hz 的 TAG_REVISION，也不再深拷贝整个工程。
+    let active_id = bridge::active_screen();
+    let (kind, screen_name) = bridge::with_project(|project| {
+        let active_id = active_id.unwrap_or_else(|| project.startup_screen.clone());
+        let screen = project.screen(&active_id);
+        (
+            screen
+                .map(|screen| if screen.is_two_d() { "2D" } else { "3D" })
+                .unwrap_or("—")
+                .to_string(),
+            screen
+                .map(|screen| screen.name().to_string())
+                .unwrap_or_else(|| "未选择".to_string()),
+        )
+    })
+    .unwrap_or_else(|| ("—".to_string(), "未选择".to_string()));
     let selected_nodes = bridge::selected_nodes();
     let selected = if selected_nodes.len() > 1 {
         format!(

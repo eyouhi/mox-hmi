@@ -1,24 +1,65 @@
 use super::common::{format_number, node_kind_label, sanitize_test_id};
 use crate::bridge;
 use dioxus::prelude::*;
-use hmi_core::{Binding, ButtonAction, Screen, TagSnapshot, TagValue, format_tag_value};
+use hmi_core::{
+    Binding, ButtonAction, Screen, TagDefinition, TagSnapshot, TagValue, format_tag_value,
+};
 
 type RuntimeNodeInfo = (String, Option<String>, Vec<Binding>, Option<String>);
+
+/// 设备详情需要的全部工程派生数据，4 Hz 刷新时不再重算。
+struct DeviceDetailsView {
+    kind: String,
+    name: String,
+    label: Option<String>,
+    action_tag: Option<String>,
+    rows: Vec<(Binding, Option<TagDefinition>)>,
+}
 
 #[component]
 pub fn DeviceDetails() -> Element {
     let _ = bridge::TAG_REVISION();
     let _ = bridge::SELECTED_NODE();
-    let project = bridge::project();
     let Some(selected) = bridge::selected_node() else {
         return rsx! {};
     };
-    let Some((name, label, bindings, action_tag)) = runtime_node(&project, &selected) else {
+    // 4 Hz 刷新只需要 Tag 快照；节点与 Tag 定义通过借用读取，不再深拷贝整个工程。
+    let Some(view) = bridge::with_project(|project| {
+        let (name, label, bindings, action_tag) = runtime_node(project, &selected)?;
+        let rows = bindings
+            .into_iter()
+            .map(|binding| {
+                let tag = project.tag(&binding.tag_id).cloned();
+                (binding, tag)
+            })
+            .collect();
+        Some(DeviceDetailsView {
+            kind: node_kind_label(project, &selected),
+            name,
+            label,
+            action_tag,
+            rows,
+        })
+    })
+    .flatten() else {
         return rsx! {};
     };
+    let DeviceDetailsView {
+        kind,
+        name,
+        label,
+        action_tag,
+        rows,
+    } = view;
     let snapshot = bridge::tag_snapshot();
-    let status = runtime_status(&snapshot, &bindings, action_tag.as_deref());
-    let kind = node_kind_label(&project, &selected);
+    let mut tag_ids: Vec<&str> = rows
+        .iter()
+        .map(|(binding, _)| binding.tag_id.as_str())
+        .collect();
+    if let Some(tag) = action_tag.as_deref() {
+        tag_ids.push(tag);
+    }
+    let status = runtime_status(&snapshot, &tag_ids);
 
     rsx! {
         div { class: "device-details", "data-testid": "device-details",
@@ -47,12 +88,12 @@ pub fn DeviceDetails() -> Element {
                 }
             }
             ul { class: "device-binding-list",
-                if bindings.is_empty() {
+                if rows.is_empty() {
                     li { class: "empty-copy", "此设备未配置 Tag 绑定" }
                 }
-                for binding in bindings {
+                for (binding, tag) in rows {
                     {
-                        let tag = project.tag(&binding.tag_id);
+                        let tag = tag.as_ref();
                         let value = snapshot
                             .get(&binding.tag_id)
                             .map(|value| match tag {
@@ -112,20 +153,9 @@ fn runtime_node(project: &hmi_core::ProjectDocument, node_id: &str) -> Option<Ru
     None
 }
 
-fn runtime_status(
-    snapshot: &TagSnapshot,
-    bindings: &[Binding],
-    action_tag: Option<&str>,
-) -> Option<(String, &'static str)> {
-    if bindings.is_empty() && action_tag.is_none() {
+fn runtime_status(snapshot: &TagSnapshot, tags: &[&str]) -> Option<(String, &'static str)> {
+    if tags.is_empty() {
         return None;
-    }
-    let mut tags: Vec<&str> = bindings
-        .iter()
-        .map(|binding| binding.tag_id.as_str())
-        .collect();
-    if let Some(tag) = action_tag {
-        tags.push(tag);
     }
     let fault = tags.iter().any(|tag| {
         tag.ends_with(".fault")

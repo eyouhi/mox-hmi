@@ -38,8 +38,12 @@ thread_local! {
 
 #[cfg(target_os = "macos")]
 pub fn pulse() -> bool {
+    // SAFETY: `controllers()` 返回框架持有的 `Retained<NSArray<GCController>>`，
+    // ARC 保证数组与其中的控制器在本次循环内始终存活；这里只做只读访问。
     let controllers = unsafe { GCController::controllers() };
     for controller in controllers.iter() {
+        // SAFETY: `controller` 来自上面的框架数组，存活期覆盖本次迭代；
+        // `haptics()` 只做只读查询，返回的 `GCDeviceHaptics` 由框架持有。
         let Some(haptics) = (unsafe { controller.haptics() }) else {
             continue;
         };
@@ -73,6 +77,10 @@ pub fn pulse() -> bool {
 #[cfg(target_os = "macos")]
 impl HapticsSession {
     fn new(controller: usize, haptics: &GCDeviceHaptics) -> Option<Self> {
+        // SAFETY: `haptics` 是调用方从 `GCController::haptics()` 取得的存活对象；
+        // 先用 `respondsToSelector:` 确认对方实现了 `createEngineWithLocality:` 再发送，
+        // 参数是框架导出的 `GCHapticsLocalityDefault` 常量，返回类型声明为
+        // `Option<Retained<CHHapticEngine>>`，与该方法“返回 +1 对象或 nil”的所有权约定一致。
         unsafe {
             let responds: bool = objc2::msg_send![
                 haptics,
@@ -104,6 +112,8 @@ impl HapticsSession {
     }
 
     fn play(&self) -> bool {
+        // SAFETY: `self.engine` 与 `self.pattern` 都由本会话持有且仍然存活，pattern 是
+        // 为该引擎创建的；两个调用都是 CoreHaptics 的绑定方法，错误通过返回值传出。
         unsafe {
             let Ok(player) = self.engine.createPlayerWithPattern_error(&self.pattern) else {
                 report_failure("创建震动 Pattern Player 失败");
@@ -118,6 +128,13 @@ impl HapticsSession {
     }
 }
 
+/// 构造一次短促的 DualSense 震动 pattern。
+///
+/// # Safety
+///
+/// 只能在 CoreHaptics 可用的线程上调用（当前只由 `HapticsSession::new` 调用）。
+/// 内部的 `alloc`/`init…` 遵循 CoreHaptics 的初始化约定，参数数组由 `Retained`
+/// 对象构成，因此在调用期间保持存活。
 #[cfg(target_os = "macos")]
 unsafe fn build_pattern() -> Option<Retained<CHHapticPattern>> {
     unsafe {

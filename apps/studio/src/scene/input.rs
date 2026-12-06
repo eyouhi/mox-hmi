@@ -258,14 +258,22 @@ fn poll_game_controller(state: &mut GamepadState) -> bool {
 
     static SETUP: Once = Once::new();
     SETUP.call_once(|| unsafe {
+        // SAFETY: `setShouldMonitorBackgroundEvents` 是 GameController 框架的类方法，
+        // 只读取并设置框架自身的全局开关，不涉及我们持有的对象；`Once` 保证只调用一次。
         GCController::setShouldMonitorBackgroundEvents(true);
     });
 
+    // SAFETY: `controllers()` 返回由框架持有的 `Retained<NSArray<GCController>>`，
+    // ARC 保证数组与其中的控制器在本次循环内始终存活；这里只做只读访问。
     let controllers = unsafe { GCController::controllers() };
     for controller in controllers.iter() {
+        // SAFETY: `controller` 来自上面的框架数组，存活期覆盖本次迭代；
+        // `extendedGamepad()` 只做只读查询，返回值同样由框架持有。
         let Some(pad) = (unsafe { controller.extendedGamepad() }) else {
             continue;
         };
+        // SAFETY: `controller` 与 `pad` 都是本次迭代内有效的框架对象，`state` 是调用方
+        // 提供的独占可变借用，满足 `fill_game_controller_state` 的前置条件。
         unsafe {
             fill_game_controller_state(&controller, &pad, state);
         }
@@ -274,6 +282,12 @@ fn poll_game_controller(state: &mut GamepadState) -> bool {
     false
 }
 
+/// 从 GameController 框架读取手柄状态。
+///
+/// # Safety
+///
+/// `controller` 与 `pad` 必须是仍然存活的 GameController 对象，`pad` 必须属于
+/// `controller`；`state` 必须是调用方可独占访问的可变引用。
 #[cfg(target_os = "macos")]
 unsafe fn fill_game_controller_state(
     controller: &objc2_game_controller::GCController,

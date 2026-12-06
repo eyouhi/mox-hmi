@@ -235,6 +235,8 @@ pub async fn copy_mcp_command(command: &str) -> Result<(), String> {
         let pasteboard = NSPasteboard::generalPasteboard();
         pasteboard.clearContents();
         let text = NSString::from_str(command);
+        // SAFETY: `NSPasteboardTypeString` 是 AppKit 导出的全局 `NSString` 常量，
+        // 在原生编辑器进程中 AppKit 已加载，读取它是安全的；这里只做只读借用。
         let data_type = unsafe { NSPasteboardTypeString };
         if pasteboard.setString_forType(&text, data_type) {
             Ok(())

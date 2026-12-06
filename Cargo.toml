@@ -32,7 +32,8 @@ debug = false
 opt-level = "z"
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+# 不显式设置 panic 策略：原生编辑器沿用默认的 unwind，panic 时仍能运行析构与
+# panic hook（崩溃日志 + 尝试落盘）；wasm32-unknown-unknown 目标默认就是 abort。
 # wasm-bindgen needs custom sections emitted by the linker. Final stripping is
 # performed by wasm-opt after binding; stripping here breaks LLVM 23 builds.
 strip = false

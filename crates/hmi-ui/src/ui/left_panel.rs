@@ -6,15 +6,14 @@ use dioxus::html::geometry::PixelsVector2D;
 use dioxus::html::{MountedData, ScrollBehavior};
 use dioxus::prelude::*;
 use hmi_core::{
-    Binding, BindingMapping, BindingTarget, EditorCommand, ProjectDocument, Screen, SimulatorKind,
-    TagDefinition, TagValue, TagValueType,
+    Binding, BindingMapping, BindingTarget, EditorCommand, Screen, SimulatorKind, TagDefinition,
+    TagValue, TagValueType,
 };
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 #[component]
 pub fn LeftPanel() -> Element {
     let _ = bridge::DOCUMENT_REVISION();
-    let _ = bridge::TAG_REVISION();
     let _ = bridge::ACTIVE_SCREEN();
     let _ = bridge::SELECTED_NODE();
     rsx! {
@@ -474,11 +473,14 @@ fn ComponentPalette() -> Element {
     let _ = bridge::DOCUMENT_REVISION();
     let _ = bridge::ACTIVE_SCREEN();
     let _ = bridge::GAMEPAD_STATUS();
-    let project = bridge::project();
-    let active_id = bridge::active_screen().unwrap_or_else(|| project.startup_screen.clone());
-    let is_two_d = project
-        .screen(&active_id)
-        .is_some_and(|screen| screen.is_two_d());
+    let active_id = bridge::active_screen();
+    let is_two_d = bridge::with_project(|project| {
+        let active_id = active_id.unwrap_or_else(|| project.startup_screen.clone());
+        project
+            .screen(&active_id)
+            .is_some_and(|screen| screen.is_two_d())
+    })
+    .unwrap_or(true);
     let gamepad_connected = bridge::gamepad_status().connected;
 
     rsx! {
@@ -555,7 +557,8 @@ fn TagPanel() -> Element {
     let _ = bridge::DOCUMENT_REVISION();
     let _ = bridge::TAG_REVISION();
     let _ = bridge::GAMEPAD_STATUS();
-    let project = bridge::project();
+    // 4 Hz 刷新只需要 Tag 定义与快照，不克隆画面节点。
+    let tags = bridge::tag_definitions();
     let snapshot = bridge::tag_snapshot();
     let selected_tag = bridge::SELECTED_TAG();
     let gamepad_connected = bridge::gamepad_status().connected;
@@ -565,13 +568,13 @@ fn TagPanel() -> Element {
             div { class: "section-heading compact",
                 div {
                     div { class: "eyebrow", "数据字典" }
-                    h2 { class: "section-title", "Tags · {project.tags.len()}" }
+                    h2 { class: "section-title", "Tags · {tags.len()}" }
                 }
                 button {
                     class: "mini-button",
                     "data-testid": "add-tag",
                     onclick: move |_| {
-                        let id = next_tag_id(&project);
+                        let id = next_tag_id(&bridge::tag_definitions());
                         let tag = TagDefinition {
                             id: id.clone(),
                             name: "新 Tag".to_string(),
@@ -596,7 +599,7 @@ fn TagPanel() -> Element {
                 p { class: "panel-gamepad-hint", "手柄：Options → 数据字典，可浏览并选中 Tag" }
             }
             ul { class: "tag-rows",
-                for tag in project.tags.iter() {
+                for tag in tags.iter() {
                     {
                         let tag_id = tag.id.clone();
                         let row_id = format!("tag-row-{}", sanitize_test_id(&tag_id));
@@ -624,7 +627,7 @@ fn TagPanel() -> Element {
                 }
             }
             if let Some(tag_id) = selected_tag {
-                if let Some(tag) = project.tag(&tag_id).cloned() {
+                if let Some(tag) = tags.iter().find(|tag| tag.id == tag_id).cloned() {
                     TagEditor {
                         key: "{tag.id}-{bridge::DOCUMENT_REVISION()}",
                         tag,
@@ -636,10 +639,10 @@ fn TagPanel() -> Element {
     }
 }
 
-fn next_tag_id(project: &ProjectDocument) -> String {
+fn next_tag_id(tags: &[TagDefinition]) -> String {
     for index in 1..=10_000 {
         let candidate = format!("bas.custom.{index}");
-        if project.tags.iter().all(|tag| tag.id != candidate) {
+        if tags.iter().all(|tag| tag.id != candidate) {
             return candidate;
         }
     }

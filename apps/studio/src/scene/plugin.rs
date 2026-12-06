@@ -3,12 +3,13 @@ use super::input::GamepadState;
 use super::orbit::{OrbitCamera, orbit_system};
 use super::three_d::{
     DeviceLabel3D, HmiProgressTarget, HoveredThreeD, SelectionRing, ThreeDVisualIndex,
-    apply_material_patch, settle_glb, spawn_three_d_screen, tag_device_meshes,
+    apply_material_patch, patch_three_d_screen, settle_glb, spawn_three_d_screen,
+    tag_device_meshes,
 };
 use super::three_d_edit::{ThreeDEditState, three_d_edit};
 use super::two_d::{
     HmiScreenContent, HmiSpin, TwoDVisualIndex, apply_color_patch, apply_gauge_progress,
-    spawn_two_d_screen,
+    patch_two_d_screen, spawn_two_d_screen,
 };
 use bevy::camera::ScalingMode;
 use bevy::camera::visibility::VisibilitySystems;
@@ -18,8 +19,10 @@ use bevy::picking::mesh_picking::MeshPickingPlugin;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use hmi_core::{
-    BindingTarget, ProjectDocument, Screen, VisualValue, format_tag_value, resolve_bindings,
+    BindingTarget, ProjectDocument, Screen, TagDefinition, VisualValue, format_tag_value,
+    resolve_bindings,
 };
+use std::collections::BTreeMap;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub const NATIVE_TEXTURE_VIEW: ManualTextureViewHandle = ManualTextureViewHandle(0x4d4f58);
@@ -34,8 +37,12 @@ pub enum ScreenKind {
 pub struct CachedProject {
     pub project: Option<ProjectDocument>,
     pub screen_id: Option<String>,
+    /// 实际生效的画面 ID（`ACTIVE_SCREEN` 为空时回退到启动画面），用于增量同步。
+    pub resolved_id: Option<String>,
     pub revision: u64,
     pub kind: Option<ScreenKind>,
+    /// Tag 定义表缓存，避免 4 Hz 绑定刷新时重复构建。
+    pub tags: BTreeMap<String, TagDefinition>,
 }
 
 impl CachedProject {
@@ -204,10 +211,76 @@ fn sync_scene(
     }
 
     let project = crate::bridge::project();
-    let active_screen = screen_id
+    let resolved_id = screen_id
         .clone()
-        .or_else(|| Some(project.startup_screen.clone()))
-        .and_then(|id| project.screen(&id).cloned());
+        .unwrap_or_else(|| project.startup_screen.clone());
+    let active_screen = project.screen(&resolved_id).cloned();
+    let kind = active_screen.as_ref().map(|screen| {
+        if screen.is_two_d() {
+            ScreenKind::TwoD
+        } else {
+            ScreenKind::ThreeD
+        }
+    });
+
+    // 同一画面内的编辑只重建发生变化的节点，避免整屏 despawn + 重建。
+    let patched = {
+        let previous = (cached.resolved_id.as_deref() == Some(resolved_id.as_str()))
+            .then(|| {
+                cached
+                    .project
+                    .as_ref()
+                    .and_then(|previous| previous.screen(&resolved_id))
+            })
+            .flatten();
+        match (previous, active_screen.as_ref()) {
+            (Some(Screen::TwoD { nodes: old, .. }), Some(Screen::TwoD { nodes: new, .. })) => {
+                font.as_deref().map(|font| {
+                    patch_two_d_screen(
+                        &mut commands,
+                        &mut meshes,
+                        &mut materials_2d,
+                        font,
+                        old,
+                        new,
+                        &mut two_d_index,
+                    )
+                })
+            }
+            (Some(Screen::ThreeD { nodes: old, .. }), Some(Screen::ThreeD { nodes: new, .. })) => {
+                Some(patch_three_d_screen(
+                    &mut commands,
+                    &mut meshes,
+                    &mut materials_3d,
+                    &asset_server,
+                    old,
+                    new,
+                    &mut three_d_index,
+                ))
+            }
+            _ => None,
+        }
+    };
+
+    if let Some(changed) = patched {
+        if let Some(screen) = active_screen.as_ref() {
+            let background = match screen {
+                Screen::TwoD { background, .. } | Screen::ThreeD { background, .. } => background,
+            };
+            *clear_color = ClearColor(hex_color(background));
+        }
+        cached.tags = project.tag_map();
+        cached.project = Some(project);
+        cached.resolved_id = Some(resolved_id.clone());
+        cached.screen_id = screen_id;
+        cached.revision = revision;
+        cached.kind = kind;
+        dirty.0 = true;
+        if changed > 0 {
+            info!("MOX HMI scene: patched {changed} node(s) on screen={resolved_id}");
+        }
+        return;
+    }
 
     for entity in &content {
         commands.entity(entity).despawn();
@@ -218,16 +291,12 @@ fn sync_scene(
         crate::bridge::clear_scene_labels_3d();
     }
 
+    cached.tags = project.tag_map();
     cached.project = Some(project.clone());
+    cached.resolved_id = Some(resolved_id);
     cached.screen_id = screen_id;
     cached.revision = revision;
-    cached.kind = active_screen.as_ref().map(|screen| {
-        if screen.is_two_d() {
-            ScreenKind::TwoD
-        } else {
-            ScreenKind::ThreeD
-        }
-    });
+    cached.kind = kind;
 
     let Some(screen) = active_screen else {
         *clear_color = ClearColor(Color::srgb(0.02, 0.04, 0.05));
@@ -310,16 +379,16 @@ fn apply_visual_patches(
     let Some(screen) = project.screen(screen_id) else {
         return;
     };
-    let tags = project.tag_map();
-    let snapshot = crate::bridge::tag_snapshot();
+    let tags = &cached.tags;
 
-    match screen {
+    // 借用 Tag 快照，避免 4 Hz 刷新时克隆整张取值表。
+    crate::bridge::with_tag_snapshot(|snapshot| match screen {
         Screen::TwoD { nodes, .. } => {
             for node in nodes {
                 let Some(visual) = two_d_index.nodes.get(&node.id) else {
                     continue;
                 };
-                for patch in resolve_bindings(&node.id, &node.bindings, &tags, &snapshot) {
+                for patch in resolve_bindings(&node.id, &node.bindings, tags, snapshot) {
                     match patch.value {
                         VisualValue::Text(value) => {
                             if let Some(entity) = visual.text
@@ -348,7 +417,7 @@ fn apply_visual_patches(
                                 && let Some(entity) = visual.text
                                 && let Ok(mut text) = text_query.get_mut(entity)
                             {
-                                text.0 = progress_value_text(node, &tags, &snapshot, progress);
+                                text.0 = progress_value_text(node, tags, snapshot, progress);
                             }
                         }
                         VisualValue::RotationSpeed(speed) => {
@@ -367,7 +436,7 @@ fn apply_visual_patches(
                 let Some(visual) = three_d_index.nodes.get(&node.id) else {
                     continue;
                 };
-                for patch in resolve_bindings(&node.id, &node.bindings, &tags, &snapshot) {
+                for patch in resolve_bindings(&node.id, &node.bindings, tags, snapshot) {
                     match patch.value {
                         VisualValue::Text(value) => {
                             if let Ok(mut label) = label_query.get_mut(visual.root) {
@@ -408,7 +477,7 @@ fn apply_visual_patches(
                 }
             }
         }
-    }
+    });
 }
 
 fn spin_rotors(

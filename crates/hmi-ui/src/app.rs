@@ -41,6 +41,7 @@ pub fn App() -> Element {
             bridge::set_notice(NoticeLevel::Error, error);
         }
         install_wheel_zoom_bridge();
+        install_autosave_flush();
         crate::control::start();
         crate::webmcp::start();
         open_deep_linked_screen();
@@ -417,6 +418,40 @@ fn document_styles() -> Element {
         rsx! {
             document::Style { "{NATIVE_CSS}" }
         }
+    }
+}
+
+/// 页面切到后台或关闭前立即落盘，避免丢掉最后一次 500 ms 防抖窗口内的修改。
+fn install_autosave_flush() {
+    #[cfg(not(target_arch = "wasm32"))]
+    return;
+    #[cfg(target_arch = "wasm32")]
+    {
+        use wasm_bindgen::closure::Closure;
+
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let on_visibility = Closure::<dyn Fn()>::new(move || {
+            let hidden = web_sys::window()
+                .and_then(|window| window.document())
+                .is_some_and(|document| document.hidden());
+            if hidden {
+                bridge::flush_pending_save();
+            }
+        });
+        if let Some(document) = window.document() {
+            let _ = document.add_event_listener_with_callback(
+                "visibilitychange",
+                on_visibility.as_ref().unchecked_ref(),
+            );
+        }
+        on_visibility.forget();
+
+        let on_pagehide = Closure::<dyn Fn()>::new(|| bridge::flush_pending_save());
+        let _ = window
+            .add_event_listener_with_callback("pagehide", on_pagehide.as_ref().unchecked_ref());
+        on_pagehide.forget();
     }
 }
 

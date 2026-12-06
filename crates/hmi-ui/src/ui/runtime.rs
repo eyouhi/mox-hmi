@@ -31,8 +31,6 @@ pub fn DeviceLabels3D() -> Element {
 pub fn RuntimeTopbar() -> Element {
     let _ = bridge::TAG_REVISION();
     let _ = bridge::ACTIVE_SCREEN();
-    let project = bridge::project();
-    let snapshot = bridge::tag_snapshot();
     let mut clock = use_signal(current_clock);
     use_future(move || async move {
         loop {
@@ -41,47 +39,23 @@ pub fn RuntimeTopbar() -> Element {
         }
     });
 
-    let active_id = bridge::active_screen().unwrap_or_else(|| project.startup_screen.clone());
-    let active_screen = project.screen(&active_id);
-    let active_is_2d = active_screen.is_some_and(|screen| screen.is_two_d());
-    let paired_2d = station_2d_page_id(&active_id).and_then(|id| project.screen(id));
-    let paired_3d = station_3d_page_id(&active_id).and_then(|id| project.screen(&id));
-    let screen_2d = if active_is_2d {
-        active_screen
-    } else {
-        paired_2d
-    }
-    .or_else(|| project.screens.iter().find(|screen| screen.is_two_d()));
-    let screen_3d = if !active_is_2d {
-        active_screen
-    } else {
-        paired_3d
-    }
-    .or_else(|| project.screens.iter().find(|screen| !screen.is_two_d()));
-    let screen_count = project.screens.len();
-    let active_index = project
-        .screens
-        .iter()
-        .position(|screen| screen.id() == active_id);
-    let active_page_number = active_index.map_or(0, |index| index + 1);
-    let active_screen_name = active_index
-        .and_then(|index| project.screens.get(index))
-        .map(|screen| screen.name().to_string())
-        .unwrap_or_else(|| "未选择画面".to_string());
-    let (previous_screen_id, next_screen_id) = if screen_count > 1 {
-        active_index.map_or((None, None), |index| {
-            (
-                Some(
-                    project.screens[(index + screen_count - 1) % screen_count]
-                        .id()
-                        .to_string(),
-                ),
-                Some(project.screens[(index + 1) % screen_count].id().to_string()),
-            )
-        })
-    } else {
-        (None, None)
+    // 导航信息只在文档或活动画面变化时才会不同：借用工程一次性取出，
+    // 4 Hz 刷新只更新下面的 Tag 数值，不再深拷贝整个工程。
+    let Some(nav) = runtime_nav(bridge::active_screen()) else {
+        return rsx! {};
     };
+    let RuntimeNav {
+        project_name,
+        active_id,
+        screen_2d,
+        screen_3d,
+        screen_count,
+        active_page_number,
+        active_screen_name,
+        previous_screen_id,
+        next_screen_id,
+    } = nav;
+    let snapshot = bridge::tag_snapshot();
     let fan_running = snapshot
         .get("bas.supply_fan.run")
         .and_then(TagValue::as_bool)
@@ -111,7 +85,7 @@ pub fn RuntimeTopbar() -> Element {
                 div { class: "brand-mark", aria_hidden: "true", "M" }
                 div {
                     h1 { class: "brand-title", "MOX HMI Runtime" }
-                    div { class: "brand-subtitle", "{project.name}" }
+                    div { class: "brand-subtitle", "{project_name}" }
                 }
             }
             div { class: "runtime-clock", aria_label: "当前时间", "{clock()}" }
@@ -168,13 +142,13 @@ pub fn RuntimeTopbar() -> Element {
                 }
             }
             nav { class: "runtime-nav", aria_label: "运行画面切换",
-                if let Some(screen) = screen_2d {
+                if let Some(screen_id) = screen_2d.as_deref() {
                     button {
-                        class: if screen.id() == active_id { "runtime-tab is-active" } else { "runtime-tab" },
-                        aria_current: if screen.id() == active_id { "page" } else { "false" },
+                        class: if screen_id == active_id { "runtime-tab is-active" } else { "runtime-tab" },
+                        aria_current: if screen_id == active_id { "page" } else { "false" },
                         "data-testid": "run-screen-2d",
                         onclick: {
-                            let id = screen.id().to_string();
+                            let id = screen_id.to_string();
                             move |_| {
                                 bridge::select_screen(&id);
                                 bridge::select_node(None);
@@ -183,13 +157,13 @@ pub fn RuntimeTopbar() -> Element {
                         "2D 工艺图"
                     }
                 }
-                if let Some(screen) = screen_3d {
+                if let Some(screen_id) = screen_3d.as_deref() {
                     button {
-                        class: if screen.id() == active_id { "runtime-tab is-active" } else { "runtime-tab" },
-                        aria_current: if screen.id() == active_id { "page" } else { "false" },
+                        class: if screen_id == active_id { "runtime-tab is-active" } else { "runtime-tab" },
+                        aria_current: if screen_id == active_id { "page" } else { "false" },
                         "data-testid": "run-screen-3d",
                         onclick: {
-                            let id = screen.id().to_string();
+                            let id = screen_id.to_string();
                             move |_| {
                                 bridge::select_screen(&id);
                                 bridge::select_node(None);
@@ -266,17 +240,88 @@ pub fn RuntimeTopbar() -> Element {
     }
 }
 
+/// 运行态顶栏需要的导航数据，全部为自有值，便于在借用闭包中一次取出。
+struct RuntimeNav {
+    project_name: String,
+    active_id: String,
+    screen_2d: Option<String>,
+    screen_3d: Option<String>,
+    screen_count: usize,
+    active_page_number: usize,
+    active_screen_name: String,
+    previous_screen_id: Option<String>,
+    next_screen_id: Option<String>,
+}
+
+fn runtime_nav(active_id: Option<String>) -> Option<RuntimeNav> {
+    bridge::with_project(|project| {
+        let active_id = active_id.unwrap_or_else(|| project.startup_screen.clone());
+        let active_screen = project.screen(&active_id);
+        let active_is_2d = active_screen.is_some_and(|screen| screen.is_two_d());
+        let paired_2d = station_2d_page_id(&active_id).and_then(|id| project.screen(id));
+        let paired_3d = station_3d_page_id(&active_id).and_then(|id| project.screen(&id));
+        let screen_2d = if active_is_2d {
+            active_screen
+        } else {
+            paired_2d
+        }
+        .or_else(|| project.screens.iter().find(|screen| screen.is_two_d()));
+        let screen_3d = if !active_is_2d {
+            active_screen
+        } else {
+            paired_3d
+        }
+        .or_else(|| project.screens.iter().find(|screen| !screen.is_two_d()));
+        let screen_count = project.screens.len();
+        let active_index = project
+            .screens
+            .iter()
+            .position(|screen| screen.id() == active_id);
+        let active_page_number = active_index.map_or(0, |index| index + 1);
+        let active_screen_name = active_index
+            .and_then(|index| project.screens.get(index))
+            .map(|screen| screen.name().to_string())
+            .unwrap_or_else(|| "未选择画面".to_string());
+        let (previous_screen_id, next_screen_id) = if screen_count > 1 {
+            active_index.map_or((None, None), |index| {
+                (
+                    Some(
+                        project.screens[(index + screen_count - 1) % screen_count]
+                            .id()
+                            .to_string(),
+                    ),
+                    Some(project.screens[(index + 1) % screen_count].id().to_string()),
+                )
+            })
+        } else {
+            (None, None)
+        };
+        RuntimeNav {
+            project_name: project.name.clone(),
+            active_id,
+            screen_2d: screen_2d.map(|screen| screen.id().to_string()),
+            screen_3d: screen_3d.map(|screen| screen.id().to_string()),
+            screen_count,
+            active_page_number,
+            active_screen_name,
+            previous_screen_id,
+            next_screen_id,
+        }
+    })
+}
+
 #[component]
 pub fn RuntimeAccessibleData() -> Element {
     let _ = bridge::TAG_REVISION();
-    let project = bridge::project();
+    // 只克隆 Tag 定义，不触碰任何画面节点。
+    let tags = bridge::tag_definitions();
     let snapshot = bridge::tag_snapshot();
 
     rsx! {
         div { class: "sr-only",
             h2 { "运行数据" }
             ul {
-                for tag in project.tags.iter() {
+                for tag in tags.iter() {
                     {
                         let value = snapshot
                             .get(&tag.id)

@@ -21,6 +21,16 @@ pub fn to_json(project: &ProjectDocument) -> Result<String, PersistenceError> {
     serde_json::to_string_pretty(project).map_err(|error| PersistenceError::Json(error.to_string()))
 }
 
+/// 自动保存与本地落盘使用的紧凑序列化。
+///
+/// 与 [`to_json`] 一样先做完整校验，只是不带缩进：默认工程的缩进 JSON 约 1 MB、
+/// 序列化约 9 ms，紧凑格式约一半体积、三分之一耗时。导出给用户的文件仍然使用
+/// [`to_json`]，便于人工比对。
+pub fn to_storage_json(project: &ProjectDocument) -> Result<String, PersistenceError> {
+    validate_project(project).map_err(PersistenceError::Validation)?;
+    serde_json::to_string(project).map_err(|error| PersistenceError::Json(error.to_string()))
+}
+
 pub fn from_json(raw: &str) -> Result<ProjectDocument, PersistenceError> {
     if raw.len() > MAX_IMPORT_BYTES {
         return Err(PersistenceError::TooLarge);

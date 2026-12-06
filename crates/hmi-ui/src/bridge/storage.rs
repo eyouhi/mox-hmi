@@ -46,6 +46,15 @@ pub fn save_raw(raw: &str) -> Result<(), String> {
         .map_err(|error| format!("替换 {} 失败：{error}", path.display()))
 }
 
+/// 原生应用数据目录：工程文件、崩溃日志与审计日志都放在这里。
+#[cfg(not(target_arch = "wasm32"))]
+pub fn native_data_dir() -> std::path::PathBuf {
+    native_storage_path()
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_else(std::env::temp_dir)
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn native_storage_path() -> std::path::PathBuf {
     if let Some(path) = std::env::var_os("MOX_HMI_STORAGE_PATH") {

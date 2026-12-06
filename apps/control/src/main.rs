@@ -1,5 +1,5 @@
 use mox_hmi_control::{ControlHub, http, mcp};
-use std::{env, net::IpAddr};
+use std::{env, net::IpAddr, path::PathBuf};
 use tokio::net::TcpListener;
 
 #[derive(Debug)]
@@ -7,6 +7,7 @@ struct Config {
     addr: IpAddr,
     port: u16,
     token: Option<String>,
+    audit_log: Option<PathBuf>,
 }
 
 impl Config {
@@ -14,6 +15,7 @@ impl Config {
         let mut addr = "127.0.0.1".to_string();
         let mut port = hmi_control_protocol::DEFAULT_CONTROL_PORT;
         let mut token = None;
+        let mut audit_log = None;
         let mut args = env::args().skip(1);
 
         while let Some(arg) = args.next() {
@@ -25,6 +27,9 @@ impl Config {
                         .map_err(|error| format!("无效端口: {error}"))?;
                 }
                 "--token" => token = Some(next_value(&mut args, "--token")?),
+                "--audit-log" => {
+                    audit_log = Some(PathBuf::from(next_value(&mut args, "--audit-log")?))
+                }
                 "-h" | "--help" => {
                     print_help();
                     std::process::exit(0);
@@ -39,6 +44,7 @@ impl Config {
                 .map_err(|error| format!("无效监听地址: {error}"))?,
             port,
             token,
+            audit_log,
         })
     }
 }
@@ -53,7 +59,8 @@ fn print_help() {
          用法:\n  cargo run -p mox-hmi-control -- [OPTIONS]\n\n\
          选项:\n  --addr <ADDR>     WebSocket 监听地址，默认 127.0.0.1\n  \
          --port <PORT>     WebSocket 端口，默认 17880\n  \
-         --token <TOKEN>   浏览器连接令牌；生产环境必须设置\n\n\
+         --token <TOKEN>   浏览器连接令牌；生产环境必须设置\n  \
+         --audit-log <PATH> 把每条 AI 控制请求追加写入 JSONL 审计日志\n\n\
          MCP 使用 stdio，日志只写入 stderr。"
     );
 }
@@ -68,7 +75,10 @@ async fn main() {
 
 async fn run() -> Result<(), String> {
     let config = Config::parse()?;
-    let hub = ControlHub::new(config.token.clone());
+    let hub = match &config.audit_log {
+        Some(path) => ControlHub::with_audit_log(config.token.clone(), path.clone()),
+        None => ControlHub::new(config.token.clone()),
+    };
     let bind_addr = std::net::SocketAddr::new(config.addr, config.port);
     let listener = TcpListener::bind(bind_addr)
         .await

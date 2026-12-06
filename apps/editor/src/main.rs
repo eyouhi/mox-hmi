@@ -79,6 +79,7 @@ fn main() {
 
 fn run() -> Result<(), String> {
     let options = Options::parse()?;
+    install_panic_hook();
     mox_hmi_ui::bridge::initialize()?;
     mox_hmi_ui::bridge::install_native_haptic(haptic::snap);
     haptic::activate_app();
@@ -88,7 +89,11 @@ fn run() -> Result<(), String> {
         .enable_all()
         .build()
         .map_err(|error| format!("创建 Tokio 运行时失败: {error}"))?;
-    let hub = ControlHub::new(options.token.clone());
+    // AI 控制请求全部落盘审计，便于事后追溯谁在什么时候改了工程。
+    let hub = ControlHub::with_audit_log(
+        options.token.clone(),
+        mox_hmi_ui::bridge::storage::native_data_dir().join("audit.log"),
+    );
     let native_control = NativeControl::start(hub.clone(), runtime.handle())?;
     let http_hub = hub.clone();
     let (address_tx, address_rx) = mpsc::channel::<Result<SocketAddr, String>>();
@@ -169,6 +174,41 @@ fn run() -> Result<(), String> {
         );
     dioxus_native::launch_cfg(EditorRoot, Vec::new(), vec![Box::new(config)]);
     Ok(())
+}
+
+/// 安装崩溃钩子：先把未落盘的修改写盘，再记录崩溃日志，最后交回默认钩子。
+///
+/// 只有在 UI 线程上 panic 时会话才可访问（会话是 thread-local），其他线程上的
+/// panic 只会写崩溃日志。落盘调用包在 `catch_unwind` 里，避免会话正处于借用状态时
+/// 在 hook 内二次 panic。
+fn install_panic_hook() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = std::panic::catch_unwind(|| mox_hmi_ui::bridge::flush_pending_save());
+        append_crash_log(info);
+        previous(info);
+    }));
+}
+
+fn append_crash_log(info: &std::panic::PanicHookInfo<'_>) {
+    use std::io::Write;
+
+    let dir = mox_hmi_ui::bridge::storage::native_data_dir();
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or_default();
+    let line = format!("[{timestamp}] {info}\n");
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("crash.log"))
+    {
+        let _ = file.write_all(line.as_bytes());
+    }
 }
 
 fn ui_font_context(assets: &Path) -> FontContext {

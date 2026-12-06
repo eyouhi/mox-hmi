@@ -26,7 +26,9 @@ pub use geometry::{
     point_near_polyline, resize_rect, scene_to_display_axes, snap_rect_center, world_to_design,
 };
 pub use model::*;
-pub use persistence::{PersistenceError, STORAGE_KEY, export_filename, from_json, to_json};
+pub use persistence::{
+    PersistenceError, STORAGE_KEY, export_filename, from_json, to_json, to_storage_json,
+};
 pub use simulation::{SIMULATION_TICK_MS, SINE_PERIOD_MS, TagSimulation};
 pub use station::{
     FIRST_STATION_PAGE_ID, STATION_PAGE_COUNT, STATION_PAGE_IDS, station_2d_page_id,

@@ -352,6 +352,7 @@ async fn reject(mut socket: WebSocket, reason: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::http::HeaderMap;
     use std::sync::atomic::AtomicBool;
 
     #[tokio::test]
@@ -374,5 +375,84 @@ mod tests {
         enabled.store(true, std::sync::atomic::Ordering::Release);
         let enabled = mcp_get(State(state)).await;
         assert_eq!(enabled.status(), StatusCode::METHOD_NOT_ALLOWED);
+    }
+
+    fn state_with_token(token: Option<&str>) -> AppState {
+        AppState {
+            hub: ControlHub::new(token.map(str::to_string)),
+            token: token.map(str::to_string),
+            haptic: None,
+            control_enabled: None,
+            session_id: Arc::from("test-session"),
+        }
+    }
+
+    #[test]
+    fn token_matches_accepts_query_and_bearer_header() {
+        let state = state_with_token(Some("secret"));
+
+        let mut query = HashMap::new();
+        query.insert("token".to_string(), "secret".to_string());
+        assert!(token_matches(&state, &query, &HeaderMap::new()));
+
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer secret"),
+        );
+        assert!(token_matches(&state, &HashMap::new(), &headers));
+    }
+
+    #[test]
+    fn token_matches_rejects_wrong_or_missing_token() {
+        let state = state_with_token(Some("secret"));
+
+        let mut query = HashMap::new();
+        query.insert("token".to_string(), "wrong".to_string());
+        assert!(!token_matches(&state, &query, &HeaderMap::new()));
+
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::AUTHORIZATION,
+            HeaderValue::from_static("Bearer wrong"),
+        );
+        assert!(!token_matches(&state, &HashMap::new(), &headers));
+
+        assert!(!token_matches(&state, &HashMap::new(), &HeaderMap::new()));
+    }
+
+    #[test]
+    fn token_matches_is_open_when_no_token_is_configured() {
+        // 当前实现：未配置令牌时直接放行，只适用于受信本机开发环境。
+        let state = state_with_token(None);
+        assert!(token_matches(&state, &HashMap::new(), &HeaderMap::new()));
+    }
+
+    #[tokio::test]
+    async fn mcp_post_rejects_invalid_token() {
+        let state = state_with_token(Some("secret"));
+        let response = mcp_post(
+            State(state),
+            Query(HashMap::new()),
+            HeaderMap::new(),
+            Bytes::from_static(br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn mcp_post_accepts_valid_token() {
+        let state = state_with_token(Some("secret"));
+        let mut query = HashMap::new();
+        query.insert("token".to_string(), "secret".to_string());
+        let response = mcp_post(
+            State(state),
+            Query(query),
+            HeaderMap::new(),
+            Bytes::from_static(br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
     }
 }

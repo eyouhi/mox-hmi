@@ -5,7 +5,7 @@ use hmi_core::{
     BackdropStyle, BarDirection, EquipmentKind, HexColor, Screen, TextAlign, UiNode, Widget2D,
     design_to_world,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub const DESIGN_SIZE: [u32; 2] = [1600, 900];
 
@@ -94,6 +94,53 @@ pub fn spawn_two_d_screen(
         let visual = spawn_node(commands, meshes, materials, font, node);
         index.nodes.insert(node.id.clone(), visual);
     }
+}
+
+/// 增量同步 2D 画面：只重建新增或内容发生变化的节点，并清理已删除的节点。
+///
+/// 返回被重建或删除的节点数，`0` 表示画面内容没有变化。节点的层级由 `node.z`
+/// 决定而不是生成顺序，因此局部重建不会改变遮挡关系。
+pub fn patch_two_d_screen(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<ColorMaterial>,
+    font: &HmiFont,
+    previous: &[UiNode],
+    next: &[UiNode],
+    index: &mut TwoDVisualIndex,
+) -> usize {
+    let previous_by_id: HashMap<&str, &UiNode> = previous
+        .iter()
+        .map(|node| (node.id.as_str(), node))
+        .collect();
+    let next_ids: HashSet<&str> = next.iter().map(|node| node.id.as_str()).collect();
+    let mut changed = 0;
+
+    for node in previous {
+        if !next_ids.contains(node.id.as_str())
+            && let Some(visual) = index.nodes.remove(&node.id)
+        {
+            commands.entity(visual.root).despawn();
+            changed += 1;
+        }
+    }
+
+    for node in next {
+        let unchanged = previous_by_id
+            .get(node.id.as_str())
+            .is_some_and(|old| *old == node)
+            && index.nodes.contains_key(&node.id);
+        if unchanged {
+            continue;
+        }
+        if let Some(visual) = index.nodes.remove(&node.id) {
+            commands.entity(visual.root).despawn();
+        }
+        let visual = spawn_node(commands, meshes, materials, font, node);
+        index.nodes.insert(node.id.clone(), visual);
+        changed += 1;
+    }
+    changed
 }
 
 pub(crate) fn spawn_node(
@@ -1985,5 +2032,144 @@ pub fn apply_color_patch(
         if let Some(mut material) = materials.get_mut(handle) {
             material.color = color;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hmi_core::{HexColor, Rect, Widget2D};
+
+    fn panel_node(id: &str, x: f32) -> UiNode {
+        UiNode {
+            id: id.to_string(),
+            name: id.to_string(),
+            rect: Rect {
+                x,
+                y: 0.0,
+                width: 120.0,
+                height: 40.0,
+            },
+            rotation_deg: 0.0,
+            z: 0,
+            visible: true,
+            locked: false,
+            widget: Widget2D::Panel {
+                fill: HexColor("#102030".to_string()),
+                stroke: HexColor("#40d0ff".to_string()),
+                stroke_width: 2.0,
+            },
+            bindings: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn patch_two_d_screen_rebuilds_only_changed_nodes() {
+        let mut world = World::new();
+        let mut meshes = Assets::<Mesh>::default();
+        let mut materials = Assets::<ColorMaterial>::default();
+        let font = HmiFont(None);
+        let mut index = TwoDVisualIndex::default();
+
+        let first = vec![
+            panel_node("a", 0.0),
+            panel_node("b", 200.0),
+            panel_node("c", 400.0),
+        ];
+        let created = {
+            let mut commands = world.commands();
+            patch_two_d_screen(
+                &mut commands,
+                &mut meshes,
+                &mut materials,
+                &font,
+                &[],
+                &first,
+                &mut index,
+            )
+        };
+        world.flush();
+        assert_eq!(created, 3);
+        assert_eq!(index.nodes.len(), 3);
+        let root_a = index.nodes["a"].root;
+        let root_b = index.nodes["b"].root;
+        let root_c = index.nodes["c"].root;
+        let entities_after_first = world.entities().count_spawned();
+
+        // b 位移、c 删除、d 新增，a 保持不变。
+        let next = vec![
+            panel_node("a", 0.0),
+            panel_node("b", 260.0),
+            panel_node("d", 600.0),
+        ];
+        let changed = {
+            let mut commands = world.commands();
+            patch_two_d_screen(
+                &mut commands,
+                &mut meshes,
+                &mut materials,
+                &font,
+                &first,
+                &next,
+                &mut index,
+            )
+        };
+        world.flush();
+
+        assert_eq!(changed, 3, "b 重建、c 删除、d 新增");
+        assert_eq!(index.nodes.len(), 3);
+        assert_eq!(index.nodes["a"].root, root_a, "未变化节点必须复用原实体");
+        assert_ne!(index.nodes["b"].root, root_b, "变化节点必须重建");
+        assert!(index.nodes.contains_key("d"));
+        assert!(!index.nodes.contains_key("c"));
+        assert!(world.get_entity(root_b).is_err(), "旧 b 实体必须 despawn");
+        assert!(world.get_entity(root_c).is_err(), "被删除节点必须 despawn");
+        assert_eq!(
+            world.entities().count_spawned(),
+            entities_after_first,
+            "重建与删除必须连同子实体一起清理，不能残留"
+        );
+    }
+
+    #[test]
+    fn patch_two_d_screen_is_noop_without_changes() {
+        let mut world = World::new();
+        let mut meshes = Assets::<Mesh>::default();
+        let mut materials = Assets::<ColorMaterial>::default();
+        let font = HmiFont(None);
+        let mut index = TwoDVisualIndex::default();
+        let nodes = vec![panel_node("a", 0.0), panel_node("b", 200.0)];
+
+        {
+            let mut commands = world.commands();
+            patch_two_d_screen(
+                &mut commands,
+                &mut meshes,
+                &mut materials,
+                &font,
+                &[],
+                &nodes,
+                &mut index,
+            );
+        }
+        world.flush();
+        let root_a = index.nodes["a"].root;
+
+        let changed = {
+            let mut commands = world.commands();
+            patch_two_d_screen(
+                &mut commands,
+                &mut meshes,
+                &mut materials,
+                &font,
+                &nodes,
+                &nodes,
+                &mut index,
+            )
+        };
+        world.flush();
+
+        assert_eq!(changed, 0);
+        assert_eq!(index.nodes["a"].root, root_a);
     }
 }
