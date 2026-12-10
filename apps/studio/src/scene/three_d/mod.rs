@@ -1,4 +1,6 @@
-use super::assets::{hex_color, standard_material};
+use super::assets::{
+    glass_material, glow_material, hex_color, matte_material, metal_material, standard_material,
+};
 use super::input;
 use super::two_d::{HmiRotor, HmiScreenContent, HmiSpin, RotorAxis};
 use ahu::spawn_ahu;
@@ -99,6 +101,7 @@ mod ahu;
 mod equipment;
 mod fan;
 mod glb;
+mod kit;
 mod piping;
 mod pump;
 mod room;

@@ -1,7 +1,8 @@
 use super::glb::{commands_add_blades, spawn_rotor_group};
-use super::piping::{spawn_bolt_ring, spawn_detail_part};
+use super::kit::{PartKit, axis_rotation, bolt_ring, flange, gauge, nameplate, part};
 use super::*;
 
+/// 卧式端吸离心泵：底座、蜗壳、吸入口、吐出管、轴承箱、联轴器护罩和带风罩的电机。
 pub(super) fn spawn_pump(
     parent: &mut ChildSpawnerCommands,
     meshes: &mut Assets<Mesh>,
@@ -12,39 +13,42 @@ pub(super) fn spawn_pump(
     visual: &mut DeviceVisual,
 ) {
     let [width, height, depth] = size;
+    let kit = PartKit::new(materials);
     let base_y = -height * 0.45;
-    spawn_detail_part(
+    let along_x = axis_rotation(RotorAxis::LocalX);
+    let along_z = axis_rotation(RotorAxis::LocalZ);
+
+    // 底座与地脚螺栓。
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
         Cuboid::new(width * 0.92, 0.12, depth * 0.72),
-        Color::srgb(0.05, 0.14, 0.16),
+        &kit.dark,
         Transform::from_xyz(0.0, base_y, 0.0),
     );
-    spawn_detail_part(
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
         Cuboid::new(width * 0.78, 0.03, depth * 0.58),
-        Color::srgb(0.1, 0.27, 0.3),
+        &kit.trim,
         Transform::from_xyz(0.0, base_y + 0.075, 0.0),
     );
-    for x in [-width * 0.34, width * 0.34] {
-        for z in [-depth * 0.26, depth * 0.26] {
-            spawn_detail_part(
+    for x in [-width * 0.38, 0.0, width * 0.38] {
+        for z in [-depth * 0.28, depth * 0.28] {
+            part(
                 parent,
                 meshes,
-                materials,
                 &node.id,
-                Cylinder::new(0.034, 0.025),
-                Color::srgb(0.34, 0.68, 0.7),
+                Cylinder::new(0.034, 0.04).mesh().resolution(6),
+                &kit.steel,
                 Transform::from_xyz(x, base_y + 0.1, z),
             );
         }
     }
 
+    // 蜗壳、轮缘和前盖。
     let body = standard_material(materials, hex_color(color));
     let volute_x = -width * 0.24;
     let volute_y = height * 0.06;
@@ -56,220 +60,266 @@ pub(super) fn spawn_pump(
         Cylinder::new(volute_radius, volute_length),
         body,
         &node.id,
-        Transform::from_xyz(volute_x, volute_y, 0.0)
-            .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+        Transform::from_xyz(volute_x, volute_y, 0.0).with_rotation(along_x),
         &mut visual.materials,
     );
-    spawn_detail_part(
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
         Torus::new(volute_radius * 0.94, volute_radius * 1.06),
-        Color::srgb(0.18, 0.42, 0.45),
-        Transform::from_xyz(volute_x, volute_y, 0.0)
-            .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+        &kit.accent,
+        Transform::from_xyz(volute_x, volute_y, 0.0).with_rotation(along_x),
     );
-    spawn_detail_part(
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
         Cylinder::new(volute_radius * 0.76, 0.05),
-        Color::srgb(0.09, 0.23, 0.26),
-        Transform::from_xyz(volute_x, volute_y, depth * 0.25)
-            .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+        &kit.trim,
+        Transform::from_xyz(volute_x, volute_y, depth * 0.25).with_rotation(along_z),
     );
-    spawn_bolt_ring(
+    bolt_ring(
         parent,
         meshes,
-        materials,
         &node.id,
+        &kit.steel,
         Vec3::new(volute_x, volute_y, depth * 0.28),
         RotorAxis::LocalZ,
         volute_radius * 0.62,
         0.02,
-        0.03,
-        6,
-        Color::srgb(0.34, 0.68, 0.7),
+        0.04,
+        8,
     );
-
-    spawn_detail_part(
+    part(
         parent,
         meshes,
-        materials,
+        &node.id,
+        Cylinder::new(0.03, 0.05),
+        &kit.steel,
+        Transform::from_xyz(volute_x, volute_y - volute_radius - 0.01, 0.0),
+    );
+
+    // 吸入口：短管、橡胶软接和法兰。
+    part(
+        parent,
+        meshes,
         &node.id,
         Cylinder::new(height * 0.13, depth * 0.3),
-        Color::srgb(0.14, 0.34, 0.37),
-        Transform::from_xyz(volute_x, volute_y, depth * 0.45)
-            .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+        &kit.trim,
+        Transform::from_xyz(volute_x, volute_y, depth * 0.45).with_rotation(along_z),
     );
-    spawn_detail_part(
+    for z in [depth * 0.47, depth * 0.53] {
+        part(
+            parent,
+            meshes,
+            &node.id,
+            Torus::new(height * 0.13, height * 0.165),
+            &kit.rubber,
+            Transform::from_xyz(volute_x, volute_y, z).with_rotation(along_z),
+        );
+    }
+    flange(
         parent,
         meshes,
-        materials,
         &node.id,
-        Cylinder::new(height * 0.19, 0.05),
-        Color::srgb(0.28, 0.58, 0.6),
-        Transform::from_xyz(volute_x, volute_y, depth * 0.61)
-            .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
-    );
-    spawn_bolt_ring(
-        parent,
-        meshes,
-        materials,
-        &node.id,
-        Vec3::new(volute_x, volute_y, depth * 0.64),
+        &kit,
+        Vec3::new(volute_x, volute_y, depth * 0.62),
         RotorAxis::LocalZ,
-        height * 0.14,
-        0.018,
-        0.03,
-        4,
-        Color::srgb(0.34, 0.68, 0.7),
+        height * 0.2,
+        0.05,
+        6,
     );
-    spawn_detail_part(
+
+    // 吐出管与法兰。
+    let discharge_y = volute_y + volute_radius;
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
         Cylinder::new(height * 0.11, height * 0.22),
-        Color::srgb(0.14, 0.34, 0.37),
-        Transform::from_xyz(volute_x, volute_y + volute_radius + height * 0.1, 0.0),
+        &kit.trim,
+        Transform::from_xyz(volute_x, discharge_y + height * 0.1, 0.0),
     );
-    spawn_detail_part(
+    flange(
         parent,
         meshes,
-        materials,
         &node.id,
-        Cylinder::new(height * 0.17, 0.045),
-        Color::srgb(0.28, 0.58, 0.6),
-        Transform::from_xyz(volute_x, volute_y + volute_radius + height * 0.22, 0.0),
+        &kit,
+        Vec3::new(volute_x, discharge_y + height * 0.22, 0.0),
+        RotorAxis::LocalY,
+        height * 0.17,
+        0.045,
+        6,
     );
 
-    spawn_detail_part(
+    // 泵脚、轴承箱和联轴器护罩。
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
         Cuboid::new(width * 0.22, height * 0.18, depth * 0.26),
-        Color::srgb(0.06, 0.16, 0.18),
+        &kit.dark,
         Transform::from_xyz(-width * 0.24, base_y + height * 0.09, 0.0),
     );
-    spawn_detail_part(
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
-        Cuboid::new(width * 0.24, height * 0.24, depth * 0.26),
-        Color::srgb(0.06, 0.16, 0.18),
-        Transform::from_xyz(width * 0.22, base_y + height * 0.12, 0.0),
+        Cylinder::new(height * 0.1, width * 0.14),
+        &kit.trim,
+        Transform::from_xyz(-width * 0.09, volute_y, 0.0).with_rotation(along_x),
     );
+    part(
+        parent,
+        meshes,
+        &node.id,
+        Cuboid::new(width * 0.1, height * 0.3, depth * 0.3),
+        &kit.warning,
+        Transform::from_xyz(0.0, volute_y, 0.0),
+    );
+    for index in 0..3 {
+        part(
+            parent,
+            meshes,
+            &node.id,
+            Cuboid::new(width * 0.07, 0.012, 0.012),
+            &kit.dark,
+            Transform::from_xyz(
+                0.0,
+                volute_y - height * 0.08 + index as f32 * height * 0.08,
+                depth * 0.152,
+            ),
+        );
+    }
 
+    // 电机：底座、散热筋、接线盒、线缆管和吊环。
     let motor_x = width * 0.22;
     let motor_radius = height * 0.22;
     let motor_length = width * 0.36;
-    spawn_detail_part(
+    part(
         parent,
         meshes,
-        materials,
+        &node.id,
+        Cuboid::new(width * 0.24, height * 0.24, depth * 0.26),
+        &kit.dark,
+        Transform::from_xyz(width * 0.22, base_y + height * 0.12, 0.0),
+    );
+    part(
+        parent,
+        meshes,
         &node.id,
         Cylinder::new(motor_radius, motor_length),
-        Color::srgb(0.1, 0.27, 0.3),
-        Transform::from_xyz(motor_x, volute_y, 0.0)
-            .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+        &kit.trim,
+        Transform::from_xyz(motor_x, volute_y, 0.0).with_rotation(along_x),
     );
-    for index in 0..5 {
-        spawn_detail_part(
+    for index in 0..7 {
+        part(
             parent,
             meshes,
-            materials,
             &node.id,
-            Torus::new(motor_radius * 0.96, motor_radius * 1.12),
-            Color::srgb(0.16, 0.38, 0.42),
+            Torus::new(motor_radius * 0.97, motor_radius * 1.1),
+            &kit.dark,
             Transform::from_xyz(
-                motor_x - motor_length * 0.36 + index as f32 * motor_length * 0.18,
+                motor_x - motor_length * 0.42 + index as f32 * motor_length * 0.14,
                 volute_y,
                 0.0,
             )
-            .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+            .with_rotation(along_x),
         );
     }
-    spawn_detail_part(
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
         Cuboid::new(width * 0.12, height * 0.11, depth * 0.14),
-        Color::srgb(0.05, 0.13, 0.15),
+        &kit.dark,
         Transform::from_xyz(motor_x, volute_y + motor_radius + height * 0.04, 0.0),
     );
-    spawn_detail_part(
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
-        Cuboid::new(width * 0.14, height * 0.24, depth * 0.24),
-        Color::srgb(0.16, 0.38, 0.42),
-        Transform::from_xyz(-width * 0.06, volute_y, 0.0),
+        Cylinder::new(0.018, height * 0.34),
+        &kit.rubber,
+        Transform::from_xyz(
+            motor_x + width * 0.075,
+            volute_y + motor_radius * 0.3,
+            depth * 0.08,
+        ),
     );
-    spawn_detail_part(
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
-        Cylinder::new(height * 0.055, width * 0.08),
-        Color::srgb(0.4, 0.75, 0.76),
-        Transform::from_xyz(width * 0.47, volute_y, 0.0)
-            .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+        Torus::new(0.035, 0.055),
+        &kit.steel,
+        Transform::from_xyz(
+            motor_x - motor_length * 0.3,
+            volute_y + motor_radius + 0.05,
+            0.0,
+        )
+        .with_rotation(along_z),
     );
-    let rotor = spawn_rotor_group(parent, width * 0.47, volute_y, 0.0);
+    nameplate(
+        parent,
+        meshes,
+        &node.id,
+        &kit,
+        Vec3::new(motor_x, volute_y, motor_radius + 0.012),
+        motor_length * 0.4,
+        motor_radius * 0.45,
+    );
+
+    // 风罩与冷却风扇。
+    let cowl_x = motor_x + motor_length * 0.5 + width * 0.03;
+    part(
+        parent,
+        meshes,
+        &node.id,
+        Cylinder::new(motor_radius * 0.94, width * 0.06),
+        &kit.dark,
+        Transform::from_xyz(cowl_x, volute_y, 0.0).with_rotation(along_x),
+    );
+    let rotor = spawn_rotor_group(parent, cowl_x + width * 0.05, volute_y, 0.0);
     commands_add_blades(
         parent,
         meshes,
-        materials,
         rotor,
-        height * 0.14,
+        &kit,
+        motor_radius * 0.85,
         &node.id,
         RotorAxis::LocalX,
+        6,
     );
     visual.rotors.push(rotor);
-    spawn_detail_part(
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
-        Torus::new(height * 0.17, height * 0.2),
-        Color::srgb(0.2, 0.48, 0.51),
-        Transform::from_xyz(width * 0.49, volute_y, 0.0)
-            .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+        Torus::new(motor_radius * 0.9, motor_radius * 1.0),
+        &kit.accent,
+        Transform::from_xyz(cowl_x + width * 0.06, volute_y, 0.0).with_rotation(along_x),
     );
 
-    spawn_detail_part(
-        parent,
-        meshes,
-        materials,
-        &node.id,
-        Cylinder::new(0.065, 0.035),
-        Color::srgb(0.72, 0.84, 0.84),
-        Transform::from_xyz(
-            volute_x + height * 0.2,
-            volute_y + height * 0.24,
-            depth * 0.18,
-        )
-        .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2)),
+    // 压力表与接头。
+    let gauge_position = Vec3::new(
+        volute_x + height * 0.2,
+        volute_y + height * 0.24,
+        depth * 0.18,
     );
-    spawn_detail_part(
+    gauge(parent, meshes, &node.id, &kit, gauge_position, 0.065);
+    part(
         parent,
         meshes,
-        materials,
         &node.id,
-        Cuboid::new(0.01, 0.075, 0.02),
-        Color::srgb(0.12, 0.32, 0.35),
+        Cylinder::new(0.015, 0.1),
+        &kit.copper,
         Transform::from_xyz(
-            volute_x + height * 0.21,
-            volute_y + height * 0.255,
-            depth * 0.2,
+            gauge_position.x,
+            gauge_position.y - 0.075,
+            gauge_position.z - 0.05,
         )
-        .with_rotation(Quat::from_rotation_z(-0.55)),
+        .with_rotation(along_z),
     );
 }

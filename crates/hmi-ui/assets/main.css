@@ -1274,52 +1274,226 @@ ul.tag-rows {
   right: 1.125rem;
   bottom: 1.125rem;
   z-index: 8;
-  width: min(20rem, calc(100vw - 2.25rem));
-  max-height: min(52%, 26.875rem);
+  width: min(22rem, calc(100vw - 2.25rem));
+  max-height: min(58%, 30rem);
   overflow-y: auto;
   padding: 0.875rem;
   border: 1px solid #31515d;
-  border-radius: 0.5rem;
-  background: rgba(8, 21, 27, 0.96);
+  border-radius: 0.625rem;
+  background:
+    linear-gradient(180deg, rgba(55, 230, 212, 0.08), rgba(55, 230, 212, 0) 6rem),
+    rgba(8, 21, 27, 0.96);
   box-shadow: var(--shadow);
   backdrop-filter: blur(0.625rem);
+  scrollbar-width: thin;
+  scrollbar-color: #2b4a56 transparent;
 }
 
-.device-details-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.625rem; }
-.device-title { margin: 0.125rem 0 0; color: var(--text); font-size: 1.0625rem; line-height: 1.2; }
-.device-label-text { margin-top: 0.1875rem; color: var(--muted); font-size: 0.65625rem; }
+.device-details.is-fault {
+  border-color: rgba(255, 77, 94, 0.45);
+  background:
+    linear-gradient(180deg, rgba(255, 77, 94, 0.1), rgba(255, 77, 94, 0) 6rem),
+    rgba(8, 21, 27, 0.96);
+}
+
+.device-details-head { display: flex; align-items: flex-start; gap: 0.625rem; }
+.device-head-copy { flex: 1; min-width: 0; }
+.device-head-copy .eyebrow { letter-spacing: 0.08em; }
+.device-title { margin: 0.125rem 0 0; color: var(--text); font-size: 1.0625rem; line-height: 1.2; overflow-wrap: anywhere; }
+.device-label-text { margin-top: 0.1875rem; color: var(--muted); font-size: 0.65625rem; overflow-wrap: anywhere; }
+
+.device-glyph {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid rgba(55, 230, 212, 0.34);
+  border-radius: 0.5rem;
+  background: radial-gradient(circle at 32% 28%, rgba(55, 230, 212, 0.22), rgba(55, 230, 212, 0.04) 72%);
+  color: var(--cyan);
+}
+
+.device-details.is-stopped .device-glyph {
+  border-color: var(--control-border);
+  background: rgba(255, 255, 255, 0.03);
+  color: #a9c2c9;
+}
+
+.device-details.is-fault .device-glyph {
+  border-color: rgba(255, 77, 94, 0.5);
+  background: radial-gradient(circle at 32% 28%, rgba(255, 77, 94, 0.22), rgba(255, 77, 94, 0.04) 72%);
+  color: var(--red);
+}
+
+.device-glyph svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.device-glyph .is-fill { fill: currentColor; stroke: none; }
+.device-glyph .is-soft { fill: currentColor; fill-opacity: 0.2; }
+
+.device-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.375rem 0.5625rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.025);
+}
 
 .device-status {
   display: flex;
   align-items: center;
   gap: 0.4375rem;
-  width: fit-content;
-  margin: 0.75rem 0 0.5625rem;
-  padding: 0.25rem 0.5625rem;
-  border: 1px solid var(--control-border);
-  border-radius: 999px;
   color: var(--muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
+  font-weight: 650;
 }
 
-.device-status.is-running { color: var(--cyan); border-color: rgba(55, 230, 212, 0.5); background: rgba(55, 230, 212, 0.06); }
-.device-status.is-fault { color: var(--red); border-color: rgba(255, 77, 94, 0.6); background: rgba(255, 77, 94, 0.07); }
-.status-dot { width: 0.375rem; height: 0.375rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 0.5rem currentColor; }
-ul.device-binding-list { display: grid; gap: 0.0625rem; margin-top: 0.5625rem; }
+.device-status-bar.is-running { border-color: rgba(55, 230, 212, 0.4); background: rgba(55, 230, 212, 0.07); }
+.device-status-bar.is-fault { border-color: rgba(255, 77, 94, 0.55); background: rgba(255, 77, 94, 0.08); }
+.device-status.is-running { color: var(--cyan); }
+.device-status.is-fault { color: var(--red); }
+.device-status-note { color: var(--muted-2); font-size: 0.59375rem; letter-spacing: 0.04em; white-space: nowrap; }
+.status-dot { flex: 0 0 auto; width: 0.4375rem; height: 0.4375rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 0.5rem currentColor; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .device-status.is-running .status-dot { animation: device-status-pulse 1.8s ease-out infinite; }
+}
+
+@keyframes device-status-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(55, 230, 212, 0.55); }
+  100% { box-shadow: 0 0 0 0.4375rem rgba(55, 230, 212, 0); }
+}
+
+.device-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-bottom: 0.3125rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.device-section-title { color: var(--muted); font-size: 0.625rem; font-weight: 700; letter-spacing: 0.12em; }
+.device-section-count { color: var(--muted-2); font-size: 0.59375rem; }
+
+ul.device-binding-list { display: grid; gap: 0.375rem; margin-top: 0.5rem; }
+.device-binding-list .empty-copy {
+  padding: 0.5rem 0.5625rem;
+  border: 1px dashed var(--line-soft);
+  border-radius: 0.4375rem;
+  text-align: center;
+}
 
 .device-tag-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--line-soft);
+  padding: 0.5rem 0.5625rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 0.4375rem;
+  background: rgba(255, 255, 255, 0.022);
 }
 
-.device-tag-name { color: #c6d7da; font-size: 0.65625rem; }
-.device-tag-id { display: block; margin-top: 0.125rem; }
-.device-tag-value { color: var(--cyan); font-family: "SFMono-Regular", Consolas, "Noto Serif CJK SC", "Noto Serif SC", monospace; font-size: 0.75rem; white-space: nowrap; }
-.device-hint { margin-top: 0.6875rem; color: var(--muted-2); font-size: 0.625rem; line-height: 1.5; }
+.device-tag-row:hover { border-color: #2b4a56; background: rgba(55, 230, 212, 0.045); }
+.device-tag-main { min-width: 0; }
+.device-tag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1875rem 0.375rem; }
+.device-tag-name { color: #d3e3e6; font-size: 0.6875rem; font-weight: 650; }
+
+.device-tag-chip {
+  padding: 0 0.3125rem;
+  border: 1px solid var(--line);
+  border-radius: 0.25rem;
+  color: var(--muted-2);
+  font-size: 0.5625rem;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+.device-tag-chip.is-target { border-color: rgba(55, 230, 212, 0.3); color: #8fd9d1; }
+.device-tag-id { display: block; margin-top: 0.1875rem; }
+.device-tag-readout { display: grid; justify-items: end; gap: 0.25rem; min-width: 0; }
+
+.device-tag-value {
+  color: var(--cyan);
+  font-family: "SFMono-Regular", Consolas, "Noto Serif CJK SC", "Noto Serif SC", monospace;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.device-tag-unit { margin-left: 0.1875rem; color: var(--muted); font-size: 0.625rem; font-weight: 400; }
+.device-tag-value.is-enum { color: var(--text); font-size: 0.75rem; }
+.device-tag-value.is-missing { color: var(--muted-2); }
+.device-tag-value.is-on,
+.device-tag-value.is-off { font-size: 0.8125rem; }
+.device-tag-value.is-off { color: var(--muted); }
+
+.device-tag-value.is-on::before,
+.device-tag-value.is-off::before {
+  content: "";
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  margin-right: 0.3125rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  vertical-align: 0.0625rem;
+}
+
+.device-tag-value.is-on::before { background: currentColor; box-shadow: 0 0 0.375rem currentColor; }
+
+.device-tag-range { width: 5.5rem; }
+.device-tag-range-track { height: 0.1875rem; overflow: hidden; border-radius: 999px; background: #162a33; }
+.device-tag-range-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, rgba(55, 230, 212, 0.35), var(--cyan)); }
+
+.device-tag-range-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.125rem;
+  color: var(--muted-2);
+  font-family: "SFMono-Regular", Consolas, "Noto Serif CJK SC", "Noto Serif SC", monospace;
+  font-size: 0.53125rem;
+  line-height: 1.2;
+}
+
+.device-hint {
+  display: flex;
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--line-soft);
+  color: var(--muted-2);
+  font-size: 0.59375rem;
+  line-height: 1.5;
+}
+
+.device-hint::before {
+  content: "i";
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  margin-top: 0.0625rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font: 650 0.5625rem/1 "SFMono-Regular", Consolas, monospace;
+}
 
 .runtime-brand { min-width: 19.375rem; }
 
@@ -2208,7 +2382,7 @@ ul.ai-activity-list { min-height: 5.25rem; max-height: 13rem; overflow-y: auto; 
   }
   .ai-tunnel.is-collapsed { width: min(16rem, calc(100vw - 2rem)); max-width: 16rem; }
   .notice { right: 1rem; bottom: 1rem; }
-  .device-details { right: 1rem; bottom: 1rem; width: min(20rem, calc(100vw - 2rem)); }
+  .device-details { right: 1rem; bottom: 1rem; width: min(22rem, calc(100vw - 2rem)); }
 }
 
 @media (max-width: 47.5em) {
@@ -2336,6 +2510,10 @@ ul.ai-activity-list { min-height: 5.25rem; max-height: 13rem; overflow-y: auto; 
   .ai-copy-command { border-color: ButtonText; }
   .ai-switch,
   .ai-switch-track { border-color: ButtonText; }
+  .device-glyph,
+  .device-status-bar,
+  .device-tag-row,
+  .device-tag-chip { border-color: ButtonText; }
 
   :where(button, input, select, a, [tabindex]):focus-visible { outline-color: Highlight; }
 

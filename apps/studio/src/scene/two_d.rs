@@ -846,6 +846,219 @@ fn local_design_to_world(point: [f32; 2], width: f32, height: f32) -> Vec2 {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// 2D 设备符号的绘制笔：统一调色板与常用图元，避免每个零件重复写生成代码。
+struct SymbolPen<'a, 'w> {
+    parent: &'a mut ChildSpawnerCommands<'w>,
+    meshes: &'a mut Assets<Mesh>,
+    materials: &'a mut Assets<ColorMaterial>,
+}
+
+impl<'a, 'w> SymbolPen<'a, 'w> {
+    fn rect(&mut self, width: f32, height: f32, x: f32, y: f32, z: f32, color: Color) {
+        self.parent.spawn((
+            Mesh2d(self.meshes.add(Rectangle::new(width, height))),
+            MeshMaterial2d(color_material(self.materials, color)),
+            Transform::from_xyz(x, y, z),
+        ));
+    }
+
+    fn circle(&mut self, radius: f32, x: f32, y: f32, z: f32, color: Color) {
+        self.parent.spawn((
+            Mesh2d(self.meshes.add(Circle::new(radius))),
+            MeshMaterial2d(color_material(self.materials, color)),
+            Transform::from_xyz(x, y, z),
+        ));
+    }
+
+    fn ring(&mut self, inner: f32, outer: f32, x: f32, y: f32, z: f32, color: Color) {
+        self.parent.spawn((
+            Mesh2d(self.meshes.add(Annulus::new(inner, outer))),
+            MeshMaterial2d(color_material(self.materials, color)),
+            Transform::from_xyz(x, y, z),
+        ));
+    }
+
+    fn rot(
+        &mut self,
+        width: f32,
+        height: f32,
+        x: f32,
+        y: f32,
+        z: f32,
+        color: Color,
+        rotation: f32,
+    ) {
+        self.parent.spawn((
+            Mesh2d(self.meshes.add(Rectangle::new(width, height))),
+            MeshMaterial2d(color_material(self.materials, color)),
+            Transform::from_xyz(x, y, z).with_rotation(Quat::from_rotation_z(rotation)),
+        ));
+    }
+
+    /// 圆角矩形：两片矩形加四个圆角。
+    fn rounded_with(
+        &mut self,
+        material: &Handle<ColorMaterial>,
+        width: f32,
+        height: f32,
+        radius: f32,
+        x: f32,
+        y: f32,
+        z: f32,
+    ) {
+        let radius = radius.max(0.0).min(width * 0.5).min(height * 0.5);
+        if radius < 0.5 {
+            self.parent.spawn((
+                Mesh2d(self.meshes.add(Rectangle::new(width, height))),
+                MeshMaterial2d(material.clone()),
+                Transform::from_xyz(x, y, z),
+            ));
+            return;
+        }
+        self.parent.spawn((
+            Mesh2d(
+                self.meshes
+                    .add(Rectangle::new(width, height - radius * 2.0)),
+            ),
+            MeshMaterial2d(material.clone()),
+            Transform::from_xyz(x, y, z),
+        ));
+        self.parent.spawn((
+            Mesh2d(
+                self.meshes
+                    .add(Rectangle::new(width - radius * 2.0, height)),
+            ),
+            MeshMaterial2d(material.clone()),
+            Transform::from_xyz(x, y, z),
+        ));
+        for (sx, sy) in [(-1.0_f32, -1.0_f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+            self.parent.spawn((
+                Mesh2d(self.meshes.add(Circle::new(radius))),
+                MeshMaterial2d(material.clone()),
+                Transform::from_xyz(
+                    x + sx * (width * 0.5 - radius),
+                    y + sy * (height * 0.5 - radius),
+                    z,
+                ),
+            ));
+        }
+    }
+
+    fn rounded(
+        &mut self,
+        width: f32,
+        height: f32,
+        radius: f32,
+        x: f32,
+        y: f32,
+        z: f32,
+        color: Color,
+    ) {
+        let material = color_material(self.materials, color);
+        self.rounded_with(&material, width, height, radius, x, y, z);
+    }
+
+    /// 指示灯：外圈光晕加灯芯。
+    fn led(&mut self, x: f32, y: f32, z: f32, color: Color, radius: f32) {
+        self.ring(
+            radius * 1.25,
+            radius * 2.1,
+            x,
+            y,
+            z - 0.004,
+            color.with_alpha(0.25),
+        );
+        self.circle(radius, x, y, z, color);
+    }
+
+    /// 压力表：表壳、表盘和指针。
+    fn gauge(
+        &mut self,
+        x: f32,
+        y: f32,
+        z: f32,
+        radius: f32,
+        rim: Color,
+        face: Color,
+        needle: Color,
+    ) {
+        self.ring(radius * 0.7, radius, x, y, z, rim);
+        self.circle(radius * 0.7, x, y, z - 0.005, face);
+        self.rot(
+            radius * 0.62,
+            0.8,
+            x + radius * 0.14,
+            y + radius * 0.14,
+            z + 0.005,
+            needle,
+            -0.8,
+        );
+    }
+
+    /// 指向 +X 的人字箭头。
+    fn chevron(&mut self, x: f32, y: f32, z: f32, size: f32, color: Color) {
+        let stroke = (size * 0.24).max(1.2);
+        self.rot(size, stroke, x, y + size * 0.27, z, color, -0.57);
+        self.rot(size, stroke, x, y - size * 0.27, z, color, 0.57);
+    }
+
+    fn line(&mut self, from: Vec2, to: Vec2, thickness: f32, z: f32, color: Color) {
+        spawn_flat_line(
+            self.parent,
+            self.meshes,
+            color_material(self.materials, color),
+            from,
+            to,
+            thickness,
+            z,
+        );
+    }
+
+    /// 可转动的叶轮：六片后掠叶片加轮毂。
+    fn rotor(&mut self, center: Vec2, radius: f32, rotors: &mut Vec<Entity>) {
+        let rotor = self
+            .parent
+            .spawn((
+                Transform::from_xyz(center.x, center.y, 0.2),
+                HmiRotor {
+                    axis: RotorAxis::LocalZ,
+                },
+                HmiSpin::default(),
+                Visibility::Inherited,
+            ))
+            .id();
+        rotors.push(rotor);
+        self.parent
+            .commands()
+            .entity(rotor)
+            .with_children(|rotor_parent| {
+                let blade = color_material(self.materials, Color::srgb(0.24, 0.62, 0.64));
+                for index in 0..6 {
+                    let angle = index as f32 / 6.0 * std::f32::consts::TAU;
+                    let reach = radius * 0.58;
+                    rotor_parent.spawn((
+                        Mesh2d(
+                            self.meshes
+                                .add(Rectangle::new(radius * 0.62, (radius * 0.28).max(2.5))),
+                        ),
+                        MeshMaterial2d(blade.clone()),
+                        Transform::from_xyz(reach * angle.cos(), reach * angle.sin(), 0.0)
+                            .with_rotation(Quat::from_rotation_z(angle + 0.4)),
+                    ));
+                }
+                rotor_parent.spawn((
+                    Mesh2d(self.meshes.add(Circle::new(radius * 0.2))),
+                    MeshMaterial2d(color_material(
+                        self.materials,
+                        Color::srgb(0.37, 0.87, 0.82),
+                    )),
+                    Transform::from_xyz(0.0, 0.0, 0.02),
+                ));
+            });
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn spawn_equipment(
     parent: &mut ChildSpawnerCommands,
     meshes: &mut Assets<Mesh>,
@@ -858,1146 +1071,1164 @@ fn spawn_equipment(
     material_list: &mut Vec<Handle<ColorMaterial>>,
     rotors: &mut Vec<Entity>,
 ) {
-    let body_color = Color::srgb(0.09, 0.2, 0.23);
-    let stroke_color = Color::srgb(0.18, 0.39, 0.44);
-    let inner_color = Color::srgb(0.04, 0.1, 0.12);
-    let body = color_material(materials, body_color);
-    material_list.push(body.clone());
-    parent.spawn((
-        Mesh2d(meshes.add(Rectangle::new(width, height))),
-        MeshMaterial2d(body),
-        Transform::from_xyz(0.0, 0.0, 0.03),
-    ));
-    panel_border(parent, meshes, materials, width, height, 1.5, stroke_color);
+    let shadow = Color::srgb(0.02, 0.06, 0.075);
+    let stroke = Color::srgb(0.22, 0.46, 0.5);
+    let recess = Color::srgb(0.035, 0.095, 0.115);
+    let panel = Color::srgb(0.12, 0.29, 0.33);
+    let line = Color::srgb(0.18, 0.4, 0.44);
+    let steel = Color::srgb(0.55, 0.69, 0.71);
+    let accent = Color::srgb(0.3, 0.74, 0.74);
+    let copper = Color::srgb(0.8, 0.5, 0.28);
+    let water = Color::srgb(0.16, 0.5, 0.7);
+    let warning = Color::srgb(0.92, 0.72, 0.2);
+    let face = Color::srgb(0.82, 0.9, 0.9);
+    let green = Color::srgb(0.2, 0.92, 0.8);
+    let amber = Color::srgb(0.95, 0.68, 0.2);
+    let blue = Color::srgb(0.26, 0.72, 0.95);
+    let red = Color::srgb(1.0, 0.3, 0.28);
+    let tau = std::f32::consts::TAU;
+    let quarter = std::f32::consts::FRAC_PI_4;
+    let third = std::f32::consts::FRAC_PI_3;
 
-    let label_y = -height * 0.5 + 16.0;
-    spawn_text(
+    // 卡片：投影、描边、随状态变色的机身；下方留给标签，上方是设备图形区。
+    let unit = width.min(height);
+    let radius = (unit * 0.09).clamp(3.0, 9.0);
+    let label_band = (height * 0.2).clamp(18.0, 28.0);
+    let label_size = if height < 64.0 { 11.0 } else { 14.0 };
+    let bottom = -height * 0.5 + label_band;
+    let top = height * 0.5 - 5.0;
+    let art_height = (top - bottom).max(8.0);
+    let art_center = (top + bottom) * 0.5;
+    let left = -width * 0.5 + 6.0;
+    let right = width * 0.5 - 6.0;
+    let inner_width = right - left;
+
+    let body = color_material(materials, Color::srgb(0.09, 0.2, 0.23));
+    material_list.push(body.clone());
+    let mut pen = SymbolPen {
         parent,
-        font,
-        label,
-        14.0,
-        Color::srgb(0.78, 0.9, 0.91),
-        Anchor::CENTER,
-        Vec2::new(0.0, label_y),
-        0.3,
+        meshes,
+        materials,
+    };
+    pen.rounded(
+        width + 4.0,
+        height + 4.0,
+        radius + 2.0,
+        0.0,
+        0.0,
+        0.02,
+        shadow,
     );
+    pen.rounded(width, height, radius, 0.0, 0.0, 0.03, stroke);
+    pen.rounded_with(
+        &body,
+        width - 3.0,
+        height - 3.0,
+        radius - 1.5,
+        0.0,
+        0.0,
+        0.04,
+    );
+    pen.rect(
+        (width - 3.0 - radius * 2.0).max(4.0),
+        1.0,
+        0.0,
+        height * 0.5 - 3.5,
+        0.045,
+        Color::srgba(1.0, 1.0, 1.0, 0.07),
+    );
+    pen.rect((width - 22.0).max(8.0), 1.0, 0.0, bottom - 2.0, 0.25, line);
 
     match equipment {
         EquipmentKind::Fan => {
-            let center = Vec2::new(0.0, height * 0.06);
-            let radius = (height * 0.3).clamp(22.0, 42.0);
-            let housing_width = width * 0.82;
-            let housing_height = height * 0.68;
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                housing_width + 6.0,
-                housing_height + 6.0,
+            let housing_width = inner_width - 2.0;
+            let housing_height = art_height - 2.0;
+            let center = Vec2::new(0.0, art_center);
+            let radius = (housing_height.min(housing_width) * 0.5 - 7.5).clamp(6.0, 48.0);
+            pen.rounded(
+                housing_width + 4.0,
+                housing_height + 4.0,
+                5.0,
                 0.0,
                 center.y,
                 0.05,
-                Color::srgb(0.05, 0.13, 0.15),
+                shadow,
             );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
+            pen.rounded(
                 housing_width,
                 housing_height,
+                4.0,
                 0.0,
                 center.y,
                 0.06,
-                Color::srgb(0.15, 0.34, 0.38),
+                panel,
             );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
+            pen.rounded(
                 housing_width - 6.0,
                 housing_height - 6.0,
+                3.0,
                 0.0,
                 center.y,
                 0.07,
-                inner_color,
+                recess,
             );
             for (sx, sy) in [(-1.0_f32, 1.0_f32), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
-                spawn_detail_circle(
-                    parent,
-                    meshes,
-                    materials,
-                    1.9,
-                    sx * (housing_width * 0.5 - 5.0),
-                    center.y + sy * (housing_height * 0.5 - 5.0),
+                pen.circle(
+                    1.7,
+                    sx * (housing_width * 0.5 - 4.5),
+                    center.y + sy * (housing_height * 0.5 - 4.5),
                     0.11,
-                    Color::srgb(0.34, 0.66, 0.68),
+                    steel,
                 );
             }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.22,
-                height * 0.1,
-                0.0,
-                center.y + housing_height * 0.5 + height * 0.04,
-                0.08,
-                Color::srgb(0.16, 0.38, 0.42),
-            );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.28,
-                height * 0.025,
-                0.0,
-                center.y + housing_height * 0.5 + height * 0.088,
-                0.09,
-                Color::srgb(0.34, 0.68, 0.7),
-            );
-            spawn_detail_ring(
-                parent,
-                meshes,
-                materials,
-                radius + 1.5,
-                radius + 4.5,
+            // 进风口与叶轮。
+            pen.ring(radius + 1.5, radius + 5.5, center.x, center.y, 0.1, accent);
+            pen.circle(radius + 1.5, center.x, center.y, 0.105, shadow);
+            pen.rotor(center, radius, rotors);
+            // 防护网。
+            pen.ring(
+                radius * 0.45,
+                radius * 0.45 + 1.0,
                 center.x,
                 center.y,
-                0.1,
-                Color::srgb(0.24, 0.52, 0.55),
+                0.225,
+                line,
             );
-            spawn_detail_circle(
-                parent,
-                meshes,
-                materials,
-                radius + 1.2,
+            pen.ring(
+                radius * 0.8,
+                radius * 0.8 + 1.0,
                 center.x,
                 center.y,
-                0.105,
-                inner_color,
+                0.225,
+                line,
             );
-            spawn_fan_rotor(parent, meshes, materials, center, radius, rotors);
-            for x in [-width * 0.26, width * 0.26] {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.16,
-                    height * 0.045,
-                    x,
-                    -height * 0.32,
-                    0.08,
-                    Color::srgb(0.13, 0.3, 0.33),
+            for index in 0..4 {
+                pen.rot(
+                    radius * 2.1,
+                    0.9,
+                    center.x,
+                    center.y,
+                    0.235,
+                    line,
+                    index as f32 * quarter,
                 );
+            }
+            pen.circle(radius * 0.14, center.x, center.y, 0.24, steel);
+            // 空间足够时补上就地控制箱和气流箭头。
+            let side_space = housing_width * 0.5 - radius - 8.0;
+            if side_space > 12.0 {
+                let box_width = side_space - 6.0;
+                let box_x = housing_width * 0.5 - side_space * 0.5 - 5.0;
+                pen.rounded(
+                    box_width,
+                    housing_height * 0.36,
+                    2.0,
+                    box_x,
+                    center.y + housing_height * 0.2,
+                    0.12,
+                    panel,
+                );
+                pen.led(box_x, center.y + housing_height * 0.29, 0.14, green, 1.6);
+                pen.led(box_x, center.y + housing_height * 0.2, 0.14, amber, 1.6);
+                pen.rect(
+                    box_width * 0.6,
+                    1.2,
+                    box_x,
+                    center.y + housing_height * 0.1,
+                    0.14,
+                    line,
+                );
+                for index in 0..2 {
+                    pen.chevron(
+                        box_x,
+                        center.y - housing_height * 0.22 - index as f32 * 8.0,
+                        0.13,
+                        7.0,
+                        accent,
+                    );
+                }
             }
         }
         EquipmentKind::Pump => {
-            let center = Vec2::new(-width * 0.13, height * 0.04);
-            let radius = (height * 0.22).clamp(20.0, 36.0);
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.82,
-                height * 0.075,
-                0.0,
-                -height * 0.32,
-                0.07,
-                Color::srgb(0.05, 0.14, 0.16),
+            let base_h = (art_height * 0.08).clamp(4.0, 8.0);
+            let base_y = bottom + base_h * 0.5;
+            let base_top = bottom + base_h;
+            let axis_y = base_top + (art_height - base_h) * 0.42;
+            let radius = ((art_height - base_h) * 0.5 - 9.0).clamp(7.0, 40.0);
+            let volute_x = left + radius + (inner_width * 0.08).max(4.0);
+            let motor_width = (inner_width * 0.36).clamp(16.0, 72.0);
+            let motor_height = (radius * 1.5).min(art_height - base_h - 14.0).max(8.0);
+            let motor_x = right - motor_width * 0.5 - 2.0;
+
+            // 底座。
+            pen.rect(inner_width, base_h, 0.0, base_y, 0.07, shadow);
+            pen.rect(inner_width - 4.0, 1.0, 0.0, base_top - 0.5, 0.08, line);
+            for x in [-inner_width * 0.44, inner_width * 0.44] {
+                pen.circle(1.3, x, base_y, 0.09, steel);
+            }
+
+            // 吸入口。
+            let stub_width = (volute_x - left).max(2.0);
+            pen.rect(
+                stub_width,
+                radius * 0.5,
+                left + stub_width * 0.5,
+                axis_y,
+                0.085,
+                panel,
             );
-            for x in [-width * 0.31, width * 0.31] {
-                spawn_detail_circle(
-                    parent,
-                    meshes,
-                    materials,
-                    2.0,
-                    x,
-                    -height * 0.32,
-                    0.1,
-                    Color::srgb(0.34, 0.66, 0.68),
+            pen.rect(3.5, radius, left + 1.75, axis_y, 0.11, steel);
+            for dy in [-0.36, 0.36] {
+                pen.circle(0.9, left + 1.75, axis_y + dy * radius, 0.13, shadow);
+            }
+
+            // 泵脚与蜗壳。
+            let foot_top = axis_y - radius;
+            if foot_top - base_top > 1.0 {
+                pen.rect(
+                    radius * 0.9,
+                    foot_top - base_top,
+                    volute_x,
+                    (foot_top + base_top) * 0.5,
+                    0.08,
+                    panel,
                 );
             }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.07,
-                height * 0.08,
-                width * 0.1,
-                height * 0.04,
-                0.08,
-                Color::srgb(0.18, 0.42, 0.45),
-            );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.26,
-                height * 0.36,
-                width * 0.29,
-                height * 0.05,
-                0.09,
-                Color::srgb(0.1, 0.27, 0.3),
-            );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.08,
-                height * 0.07,
-                width * 0.29,
-                height * 0.28,
-                0.11,
-                Color::srgb(0.17, 0.4, 0.43),
-            );
-            for index in 0..4 {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.2,
-                    1.6,
-                    width * 0.29,
-                    -height * 0.06 + index as f32 * height * 0.065,
+            pen.ring(radius, radius + 4.0, volute_x, axis_y, 0.1, accent);
+            pen.circle(radius, volute_x, axis_y, 0.105, recess);
+            for index in 0..6 {
+                let angle = index as f32 / 6.0 * tau;
+                pen.circle(
+                    1.0,
+                    volute_x + (radius + 2.0) * angle.cos(),
+                    axis_y + (radius + 2.0) * angle.sin(),
                     0.12,
-                    Color::srgb(0.22, 0.52, 0.55),
+                    steel,
                 );
             }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.17,
-                height * 0.08,
-                -width * 0.35,
-                height * 0.04,
-                0.08,
-                Color::srgb(0.16, 0.38, 0.42),
+            pen.rotor(Vec2::new(volute_x, axis_y), radius * 0.8, rotors);
+            pen.ring(
+                radius * 0.42,
+                radius * 0.42 + 1.0,
+                volute_x,
+                axis_y,
+                0.225,
+                line,
             );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.055,
-                height * 0.2,
-                -width * 0.44,
-                height * 0.04,
-                0.11,
-                Color::srgb(0.32, 0.64, 0.66),
+            pen.circle(radius * 0.13, volute_x, axis_y, 0.24, steel);
+
+            // 吐出管与压力表。
+            let nozzle_bottom = axis_y + radius * 0.8;
+            let nozzle_height = (top - 3.0 - nozzle_bottom).max(0.0);
+            if nozzle_height > 2.0 {
+                pen.rect(
+                    radius * 0.42,
+                    nozzle_height,
+                    volute_x,
+                    nozzle_bottom + nozzle_height * 0.5,
+                    0.09,
+                    panel,
+                );
+                pen.rect(radius * 0.72, 3.0, volute_x, top - 1.5, 0.11, steel);
+            }
+            let gauge_radius = (radius * 0.2).clamp(2.6, 5.5);
+            let gauge_y = nozzle_bottom + nozzle_height * 0.5 + 2.0;
+            pen.gauge(
+                volute_x + radius * 0.62,
+                gauge_y,
+                0.14,
+                gauge_radius,
+                steel,
+                face,
+                red,
             );
-            for y in [height * 0.11, -height * 0.03] {
-                spawn_detail_circle(
-                    parent,
-                    meshes,
-                    materials,
-                    1.3,
-                    -width * 0.44,
-                    y,
-                    0.13,
-                    Color::srgb(0.06, 0.16, 0.18),
+            pen.line(
+                Vec2::new(volute_x + radius * 0.21, axis_y + radius * 0.55),
+                Vec2::new(volute_x + radius * 0.62, gauge_y - gauge_radius),
+                1.0,
+                0.12,
+                copper,
+            );
+
+            // 联轴器护罩。
+            let gap_start = volute_x + radius + 2.0;
+            let gap_end = motor_x - motor_width * 0.5;
+            if gap_end - gap_start > 3.0 {
+                let guard_x = (gap_start + gap_end) * 0.5;
+                pen.rect(
+                    gap_end - gap_start + 2.0,
+                    radius * 0.8,
+                    guard_x,
+                    axis_y,
+                    0.088,
+                    warning,
+                );
+                for dy in [-0.2, 0.2] {
+                    pen.rect(
+                        gap_end - gap_start - 1.0,
+                        1.0,
+                        guard_x,
+                        axis_y + dy * radius,
+                        0.09,
+                        shadow,
+                    );
+                }
+            }
+
+            // 电机：机座、散热筋、风罩和接线盒。
+            let motor_bottom = axis_y - motor_height * 0.5;
+            if motor_bottom - base_top > 1.0 {
+                pen.rect(
+                    motor_width * 0.7,
+                    motor_bottom - base_top,
+                    motor_x,
+                    (motor_bottom + base_top) * 0.5,
+                    0.08,
+                    panel,
                 );
             }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.06,
-                height * 0.14,
-                center.x,
-                height * 0.33,
-                0.09,
-                Color::srgb(0.16, 0.38, 0.42),
-            );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.12,
-                height * 0.035,
-                center.x,
-                height * 0.42,
-                0.11,
-                Color::srgb(0.32, 0.64, 0.66),
-            );
-            spawn_detail_ring(
-                parent,
-                meshes,
-                materials,
-                radius + 1.2,
-                radius + 4.0,
-                center.x,
-                center.y,
-                0.1,
-                Color::srgb(0.24, 0.52, 0.55),
-            );
-            spawn_detail_circle(
-                parent,
-                meshes,
-                materials,
-                radius + 1.0,
-                center.x,
-                center.y,
+            pen.rounded(motor_width, motor_height, 3.0, motor_x, axis_y, 0.09, panel);
+            let fin_count = (motor_width / 7.0).clamp(2.0, 7.0) as usize;
+            for index in 0..fin_count {
+                let x = motor_x - motor_width * 0.36
+                    + index as f32 * (motor_width * 0.56) / fin_count as f32;
+                pen.rect(1.1, motor_height * 0.78, x, axis_y, 0.1, line);
+            }
+            pen.rounded(
+                motor_width * 0.2,
+                motor_height * 0.9,
+                2.0,
+                motor_x + motor_width * 0.38,
+                axis_y,
                 0.105,
-                inner_color,
+                shadow,
             );
-            spawn_fan_rotor(parent, meshes, materials, center, radius, rotors);
-            spawn_detail_circle(
-                parent,
-                meshes,
-                materials,
-                4.5,
-                center.x + radius * 0.8,
-                height * 0.3,
-                0.16,
-                Color::srgb(0.62, 0.78, 0.78),
-            );
-            spawn_detail_rect_rot(
-                parent,
-                meshes,
-                materials,
-                1.4,
-                7.0,
-                center.x + radius * 0.8,
-                height * 0.3,
-                0.17,
-                Color::srgb(0.12, 0.32, 0.35),
-                -0.55,
-            );
+            for index in 0..3 {
+                pen.rect(
+                    0.9,
+                    motor_height * 0.6,
+                    motor_x + motor_width * (0.31 + index as f32 * 0.07),
+                    axis_y,
+                    0.11,
+                    accent,
+                );
+            }
+            let head_room = top - (axis_y + motor_height * 0.5);
+            if head_room > 7.0 {
+                pen.rect(
+                    motor_width * 0.36,
+                    head_room * 0.55,
+                    motor_x - motor_width * 0.12,
+                    axis_y + motor_height * 0.5 + head_room * 0.275,
+                    0.1,
+                    shadow,
+                );
+                pen.rect(
+                    motor_width * 0.1,
+                    1.2,
+                    motor_x - motor_width * 0.12,
+                    axis_y + motor_height * 0.5 + head_room * 0.3,
+                    0.11,
+                    accent,
+                );
+            }
         }
         EquipmentKind::Ahu => {
-            let radius = (height * 0.18).clamp(18.0, 28.0);
-            let fan_y = height * 0.06;
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.96,
-                height * 0.045,
+            let unit_width = inner_width - 8.0;
+            let unit_height = art_height - 9.0;
+            let unit_y = art_center - 3.0;
+            let top_y = unit_y + unit_height * 0.5;
+            let bottom_y = unit_y - unit_height * 0.5;
+            let split_y = unit_y - unit_height * 0.14;
+
+            // 压顶、底座、箱体和分段线。
+            pen.rect(unit_width + 6.0, 3.0, 0.0, top_y + 1.0, 0.06, shadow);
+            pen.rect(unit_width + 4.0, 3.0, 0.0, bottom_y - 1.0, 0.06, shadow);
+            pen.rounded(unit_width, unit_height, 4.0, 0.0, unit_y, 0.065, panel);
+            pen.rounded(
+                unit_width - 4.0,
+                unit_height - 4.0,
+                3.0,
                 0.0,
-                height * 0.42,
-                0.06,
-                Color::srgb(0.06, 0.15, 0.17),
+                unit_y,
+                0.07,
+                recess,
             );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.96,
-                height * 0.03,
-                0.0,
-                -height * 0.32,
-                0.06,
-                Color::srgb(0.06, 0.15, 0.17),
-            );
-            for x in [-width * 0.38, width * 0.38] {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    1.6,
-                    height * 0.48,
-                    x,
-                    height * 0.07,
-                    0.07,
-                    Color::srgb(0.13, 0.31, 0.34),
-                );
+            pen.rect(unit_width - 4.0, 1.3, 0.0, split_y, 0.08, line);
+            for x in [-unit_width * 0.34, 0.0, unit_width * 0.34] {
+                pen.rect(1.3, unit_height - 4.0, x, unit_y, 0.08, line);
             }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                1.6,
-                height * 0.55,
-                0.0,
-                6.0,
-                0.12,
-                stroke_color,
-            );
-            for x in [-width * 0.23, width * 0.23] {
-                let center = Vec2::new(x, fan_y);
-                spawn_detail_ring(
-                    parent,
-                    meshes,
-                    materials,
-                    radius + 1.5,
-                    radius + 4.5,
-                    center.x,
-                    center.y,
-                    0.1,
-                    Color::srgb(0.24, 0.52, 0.55),
-                );
-                spawn_detail_circle(
-                    parent,
-                    meshes,
-                    materials,
-                    radius + 1.2,
-                    center.x,
-                    center.y,
-                    0.105,
-                    inner_color,
-                );
-                spawn_fan_rotor(parent, meshes, materials, center, radius, rotors);
+
+            // 风机段：两台送风机。
+            let fan_y = (split_y + top_y) * 0.5;
+            let radius = ((top_y - split_y) * 0.5 - 8.0)
+                .min(unit_width * 0.17 - 8.0)
+                .max(5.0);
+            for x in [-unit_width * 0.17, unit_width * 0.17] {
+                pen.ring(radius + 1.5, radius + 5.0, x, fan_y, 0.1, accent);
+                pen.circle(radius + 1.5, x, fan_y, 0.105, shadow);
+                pen.rotor(Vec2::new(x, fan_y), radius, rotors);
+                pen.ring(radius * 0.5, radius * 0.5 + 1.0, x, fan_y, 0.225, line);
+                pen.circle(radius * 0.14, x, fan_y, 0.24, steel);
                 for (sx, sy) in [(-1.0_f32, 1.0_f32), (1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)] {
-                    spawn_detail_circle(
-                        parent,
-                        meshes,
-                        materials,
-                        1.6,
-                        center.x + sx * (radius + 7.0),
-                        center.y + sy * (radius + 7.0),
+                    pen.circle(
+                        1.2,
+                        x + sx * (radius + 7.5),
+                        fan_y + sy * (radius + 7.5),
                         0.12,
-                        Color::srgb(0.32, 0.64, 0.66),
+                        steel,
                     );
                 }
             }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.44,
-                height * 0.17,
-                0.0,
-                -height * 0.245,
-                0.08,
-                Color::srgb(0.04, 0.11, 0.13),
-            );
+
+            // 滤网段与控制面板。
             for index in 0..5 {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.4,
-                    height * 0.012,
-                    0.0,
-                    -height * 0.295 + index as f32 * height * 0.026,
-                    0.1,
-                    Color::srgb(0.2, 0.48, 0.51),
-                );
+                let y = split_y + 5.0 + index as f32 * (top_y - split_y - 10.0) / 4.0;
+                pen.rect(unit_width * 0.11, 1.2, -unit_width * 0.42, y, 0.1, accent);
             }
-            for (sx, side) in [(-1.0_f32, -1.0_f32), (1.0, 1.0)] {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.15,
-                    height * 0.17,
-                    sx * width * 0.33,
-                    -height * 0.245,
-                    0.08,
-                    Color::srgb(0.07, 0.18, 0.2),
-                );
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.018,
-                    height * 0.04,
-                    sx * width * 0.33 + side * width * 0.045,
-                    -height * 0.245,
-                    0.1,
-                    Color::srgb(0.38, 0.72, 0.74),
-                );
-            }
-            for x in [-width * 0.3, width * 0.3] {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.14,
-                    height * 0.045,
-                    x,
-                    height * 0.465,
-                    0.08,
-                    Color::srgb(0.15, 0.35, 0.39),
-                );
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.1,
-                    height * 0.018,
-                    x,
-                    height * 0.465,
-                    0.1,
-                    Color::srgb(0.04, 0.11, 0.13),
-                );
-            }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.16,
-                height * 0.115,
-                width * 0.36,
-                height * 0.255,
-                0.09,
-                Color::srgb(0.035, 0.095, 0.115),
-            );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.11,
-                height * 0.045,
-                width * 0.36,
-                height * 0.285,
+            let panel_x = unit_width * 0.42;
+            let panel_h = (top_y - split_y) * 0.5;
+            pen.rounded(unit_width * 0.12, panel_h, 2.0, panel_x, fan_y, 0.1, shadow);
+            pen.rect(
+                unit_width * 0.08,
+                panel_h * 0.34,
+                panel_x,
+                fan_y + panel_h * 0.18,
                 0.11,
-                Color::srgb(0.13, 0.43, 0.46),
+                accent,
             );
-            for (index, color) in [
-                Color::srgb(0.2, 0.92, 0.8),
-                Color::srgb(0.94, 0.68, 0.2),
-                Color::srgb(0.26, 0.72, 0.95),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                spawn_detail_circle(
-                    parent,
-                    meshes,
-                    materials,
-                    (height * 0.008).clamp(1.5, 2.4),
-                    width * 0.32 + index as f32 * width * 0.04,
-                    height * 0.225,
+            for (index, color) in [green, amber, blue].into_iter().enumerate() {
+                pen.led(
+                    panel_x + (index as f32 - 1.0) * unit_width * 0.032,
+                    fan_y - panel_h * 0.24,
                     0.12,
                     color,
+                    1.3,
                 );
             }
+
+            // 下排：表冷器与检修门。
+            let lower_y = (bottom_y + split_y) * 0.5;
+            let lower_h = (split_y - bottom_y) - 6.0;
+            pen.rect(unit_width * 0.3, lower_h, 0.0, lower_y, 0.09, shadow);
+            for index in 0..5 {
+                pen.rect(
+                    unit_width * 0.26,
+                    1.1,
+                    0.0,
+                    lower_y - lower_h * 0.34 + index as f32 * lower_h * 0.17,
+                    0.1,
+                    accent,
+                );
+            }
+            for sign in [-1.0_f32, 1.0] {
+                let door_x = sign * unit_width * 0.25;
+                pen.rounded(
+                    unit_width * 0.24,
+                    lower_h,
+                    2.0,
+                    door_x,
+                    lower_y,
+                    0.09,
+                    panel,
+                );
+                pen.circle(lower_h * 0.2, door_x, lower_y, 0.105, water);
+                pen.ring(lower_h * 0.2, lower_h * 0.27, door_x, lower_y, 0.11, steel);
+                pen.rect(
+                    2.0,
+                    lower_h * 0.36,
+                    door_x - sign * unit_width * 0.09,
+                    lower_y,
+                    0.12,
+                    steel,
+                );
+            }
+
+            // 顶部检修盖与出风接口。
+            for x in [-unit_width * 0.25, unit_width * 0.25] {
+                pen.rect(unit_width * 0.16, 4.0, x, top_y + 4.5, 0.08, panel);
+                pen.rect(unit_width * 0.1, 1.2, x, top_y + 4.5, 0.09, recess);
+            }
+            pen.rect(
+                3.0,
+                unit_height * 0.5,
+                right - 1.5,
+                unit_y + unit_height * 0.08,
+                0.12,
+                steel,
+            );
         }
         EquipmentKind::Valve => {
-            let size = (height * 0.36).clamp(22.0, 40.0);
-            let center_y = height * 0.02;
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.34,
-                height * 0.1,
-                -width * 0.3,
-                center_y,
-                0.08,
-                Color::srgb(0.16, 0.38, 0.42),
-            );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.34,
-                height * 0.1,
-                width * 0.3,
-                center_y,
-                0.08,
-                Color::srgb(0.16, 0.38, 0.42),
-            );
-            for x in [-width * 0.44, width * 0.44] {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.055,
-                    height * 0.2,
-                    x,
-                    center_y,
-                    0.11,
-                    Color::srgb(0.32, 0.64, 0.66),
+            let axis_y = bottom + art_height * 0.36;
+            let body_size = (art_height * 0.46).clamp(9.0, 46.0).min(inner_width * 0.44);
+            let pipe_height = body_size * 0.42;
+            let pipe_start = body_size * 0.38;
+            let pipe_width = (right - pipe_start).max(2.0);
+            for sign in [-1.0_f32, 1.0] {
+                pen.rect(
+                    pipe_width,
+                    pipe_height,
+                    sign * (pipe_start + pipe_width * 0.5),
+                    axis_y,
+                    0.08,
+                    panel,
                 );
-                for y in [center_y + height * 0.065, center_y - height * 0.065] {
-                    spawn_detail_circle(
-                        parent,
-                        meshes,
-                        materials,
-                        1.2,
-                        x,
-                        y,
+                pen.rect(
+                    3.5,
+                    body_size * 0.86,
+                    sign * (right - 1.75),
+                    axis_y,
+                    0.11,
+                    steel,
+                );
+                for dy in [-0.3, 0.3] {
+                    pen.circle(
+                        0.9,
+                        sign * (right - 1.75),
+                        axis_y + dy * body_size,
                         0.13,
-                        Color::srgb(0.06, 0.16, 0.18),
+                        shadow,
                     );
                 }
             }
-            spawn_detail_rect_rot(
-                parent,
-                meshes,
-                materials,
-                size,
-                size,
+            // 阀体、阀盖、阀杆和手轮。
+            pen.ring(body_size * 0.52, body_size * 0.64, 0.0, axis_y, 0.1, line);
+            pen.rot(
+                body_size * 0.78,
+                body_size * 0.78,
                 0.0,
-                center_y,
+                axis_y,
                 0.12,
-                Color::srgb(0.1, 0.31, 0.34),
-                std::f32::consts::FRAC_PI_4,
+                panel,
+                quarter,
             );
-            spawn_detail_rect_rot(
-                parent,
-                meshes,
-                materials,
-                size * 0.56,
-                size * 0.56,
+            pen.rot(
+                body_size * 0.44,
+                body_size * 0.44,
                 0.0,
-                center_y,
+                axis_y,
                 0.135,
-                Color::srgb(0.14, 0.4, 0.43),
-                std::f32::consts::FRAC_PI_4,
+                accent,
+                quarter,
             );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.03,
-                height * 0.16,
+            let bonnet_y = axis_y + body_size * 0.56;
+            pen.rect(
+                body_size * 0.5,
+                body_size * 0.12 + 1.0,
                 0.0,
-                center_y + size * 0.55,
+                bonnet_y,
                 0.14,
-                Color::srgb(0.32, 0.64, 0.66),
+                steel,
             );
-            let wheel_center = Vec2::new(0.0, center_y + size * 0.55 + height * 0.1);
-            spawn_detail_ring(
-                parent,
-                meshes,
-                materials,
-                (width * 0.045).max(3.8),
-                (width * 0.075).max(6.4),
-                wheel_center.x,
-                wheel_center.y,
-                0.16,
-                Color::srgb(0.34, 0.82, 0.8),
+            let wheel_outer = (body_size * 0.3).clamp(4.0, 13.0);
+            let wheel_y = (top - wheel_outer).max(bonnet_y + wheel_outer + 1.0);
+            pen.rect(
+                2.0,
+                wheel_y - bonnet_y,
+                0.0,
+                (wheel_y + bonnet_y) * 0.5,
+                0.14,
+                steel,
             );
-            for angle in [0.0_f32, 1.047, 2.094] {
-                spawn_detail_rect_rot(
-                    parent,
-                    meshes,
-                    materials,
-                    (width * 0.15).max(12.0),
-                    1.6,
-                    wheel_center.x,
-                    wheel_center.y,
+            pen.ring(wheel_outer * 0.62, wheel_outer, 0.0, wheel_y, 0.16, accent);
+            for index in 0..3 {
+                pen.rot(
+                    wheel_outer * 1.9,
+                    1.3,
+                    0.0,
+                    wheel_y,
                     0.155,
-                    Color::srgb(0.24, 0.62, 0.64),
-                    angle,
+                    line,
+                    index as f32 * third,
                 );
             }
-            spawn_detail_circle(
-                parent,
-                meshes,
-                materials,
-                2.2,
-                wheel_center.x,
-                wheel_center.y,
-                0.17,
-                Color::srgb(0.37, 0.84, 0.8),
-            );
+            pen.circle(wheel_outer * 0.3, 0.0, wheel_y, 0.17, steel);
+            // 开度标尺。
+            if right - wheel_outer > 12.0 {
+                let scale_x = wheel_outer + 6.0;
+                for index in 0..4 {
+                    let y = bonnet_y + 2.0 + index as f32 * (wheel_y - bonnet_y - 2.0) / 3.0;
+                    pen.rect(4.0, 1.0, scale_x, y, 0.15, line);
+                }
+                pen.rect(
+                    5.0,
+                    1.6,
+                    scale_x - 1.0,
+                    (bonnet_y + wheel_y) * 0.5 + 1.0,
+                    0.16,
+                    red,
+                );
+            }
         }
         EquipmentKind::Chiller => {
-            let center_y = height * 0.06;
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.82,
-                height * 0.52,
+            let base_h = 3.0;
+            let body_w = inner_width - 10.0;
+            let body_h = art_height * 0.64;
+            let body_y = bottom + base_h + body_h * 0.5;
+            let body_top = body_y + body_h * 0.5;
+
+            // 底座与机体。
+            pen.rect(
+                body_w + 8.0,
+                base_h,
                 0.0,
-                center_y,
-                0.1,
-                Color::srgb(0.035, 0.09, 0.105),
+                bottom + base_h * 0.5,
+                0.07,
+                shadow,
             );
-            for index in 0..5 {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.58,
-                    height * 0.018,
-                    -width * 0.04,
-                    -height * 0.17 + index as f32 * height * 0.052,
-                    0.14,
-                    Color::srgb(0.16, 0.4, 0.43),
-                );
+            for x in [-body_w * 0.4, 0.0, body_w * 0.4] {
+                pen.circle(1.1, x, bottom + base_h * 0.5, 0.09, steel);
             }
-            let radius = (height * 0.13).clamp(14.0, 24.0);
-            for x in [-width * 0.22, width * 0.22] {
-                spawn_detail_circle(
-                    parent,
-                    meshes,
-                    materials,
-                    radius + 3.0,
-                    x,
-                    height * 0.12,
-                    0.13,
-                    Color::srgb(0.11, 0.3, 0.33),
-                );
-                spawn_detail_circle(
-                    parent,
-                    meshes,
-                    materials,
-                    radius,
-                    x,
-                    height * 0.12,
-                    0.14,
-                    Color::srgb(0.025, 0.07, 0.085),
-                );
-                spawn_fan_rotor(
-                    parent,
-                    meshes,
-                    materials,
-                    Vec2::new(x, height * 0.12),
-                    radius,
-                    rotors,
-                );
+            pen.rounded(body_w, body_h, 4.0, 0.0, body_y, 0.08, panel);
+            pen.rounded(body_w - 4.0, body_h - 4.0, 3.0, 0.0, body_y, 0.09, recess);
+
+            // 冷凝风机。
+            let radius = (body_h * 0.3 - 2.0).min(body_w * 0.17 - 6.0).max(4.0);
+            let fan_y = body_y + body_h * 0.14;
+            for x in [-body_w * 0.2, body_w * 0.2] {
+                pen.ring(radius + 1.2, radius + 4.0, x, fan_y, 0.1, accent);
+                pen.circle(radius + 1.2, x, fan_y, 0.105, shadow);
+                pen.rotor(Vec2::new(x, fan_y), radius, rotors);
+                pen.ring(radius * 0.5, radius * 0.5 + 1.0, x, fan_y, 0.225, line);
+                pen.circle(radius * 0.14, x, fan_y, 0.24, steel);
             }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.12,
-                height * 0.16,
-                width * 0.34,
-                -height * 0.13,
-                0.16,
-                Color::srgb(0.03, 0.08, 0.09),
+
+            // 冷凝盘管与控制面板。
+            let coil_h = body_h * 0.3;
+            let coil_y = body_y - body_h * 0.27;
+            let fin_count = ((body_w * 0.5) / 4.5).clamp(4.0, 14.0) as usize;
+            let fin_span = body_w * 0.5;
+            let fin_start = -body_w * 0.44;
+            for index in 0..fin_count {
+                let x = fin_start + index as f32 * fin_span / (fin_count - 1) as f32;
+                pen.rect(1.0, coil_h, x, coil_y, 0.11, line);
+            }
+            pen.rect(
+                fin_span + 4.0,
+                1.2,
+                fin_start + fin_span * 0.5,
+                coil_y + coil_h * 0.5 + 1.0,
+                0.115,
+                accent,
             );
-            for (index, color) in [Color::srgb(0.2, 0.92, 0.8), Color::srgb(0.94, 0.68, 0.2)]
-                .into_iter()
-                .enumerate()
-            {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.018,
-                    height * 0.018,
-                    width * 0.31 + index as f32 * width * 0.045,
-                    -height * 0.1,
-                    0.18,
+            pen.rect(
+                fin_span + 4.0,
+                1.2,
+                fin_start + fin_span * 0.5,
+                coil_y - coil_h * 0.5 - 1.0,
+                0.115,
+                accent,
+            );
+            let panel_x = body_w * 0.32;
+            pen.rounded(
+                body_w * 0.24,
+                body_h * 0.34,
+                2.0,
+                panel_x,
+                coil_y,
+                0.12,
+                shadow,
+            );
+            pen.rect(
+                body_w * 0.16,
+                body_h * 0.12,
+                panel_x,
+                coil_y + body_h * 0.06,
+                0.13,
+                accent,
+            );
+            for (index, color) in [green, amber, blue].into_iter().enumerate() {
+                pen.led(
+                    panel_x + (index as f32 - 1.0) * body_w * 0.055,
+                    coil_y - body_h * 0.09,
+                    0.14,
                     color,
+                    1.2,
                 );
             }
-            for x in [-width * 0.47, width * 0.47] {
-                spawn_detail_circle(
-                    parent,
-                    meshes,
-                    materials,
-                    height * 0.045,
-                    x,
-                    -height * 0.22,
-                    0.16,
-                    Color::srgb(0.3, 0.64, 0.65),
+
+            // 两侧水接口。
+            let nozzle_r = (body_h * 0.09).clamp(2.4, 6.0);
+            for sign in [-1.0_f32, 1.0] {
+                let x = sign * body_w * 0.5;
+                pen.circle(nozzle_r, x, coil_y, 0.13, steel);
+                pen.circle(nozzle_r * 0.55, x, coil_y, 0.14, shadow);
+            }
+
+            // 顶部压缩机与冷媒总管。
+            let head_room = top - body_top;
+            if head_room > 7.0 {
+                let unit_h = (head_room * 0.55).min(12.0);
+                let unit_y = body_top + unit_h * 0.5 + 1.0;
+                for x in [-body_w * 0.2, body_w * 0.2] {
+                    pen.rounded(body_w * 0.26, unit_h, unit_h * 0.45, x, unit_y, 0.1, panel);
+                    for index in 0..3 {
+                        pen.rect(
+                            1.0,
+                            unit_h * 0.6,
+                            x + (index as f32 - 1.0) * body_w * 0.05,
+                            unit_y,
+                            0.11,
+                            line,
+                        );
+                    }
+                    pen.rect(1.3, 2.0, x, body_top + unit_h + 1.0, 0.095, copper);
+                }
+                pen.rect(
+                    body_w * 0.4,
+                    1.3,
+                    0.0,
+                    body_top + unit_h + 2.2,
+                    0.095,
+                    copper,
                 );
             }
         }
         EquipmentKind::CoolingTower => {
-            for (index, (body_width, body_height, y)) in [
-                (width * 0.68, height * 0.16, -height * 0.16),
-                (width * 0.56, height * 0.17, 0.0),
-                (width * 0.46, height * 0.14, height * 0.15),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    body_width,
-                    body_height,
-                    0.0,
-                    y,
-                    0.11 + index as f32 * 0.01,
-                    Color::srgb(0.09, 0.25, 0.28),
-                );
-            }
-            for index in 0..7 {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.58 - index as f32 * width * 0.018,
-                    height * 0.012,
-                    0.0,
-                    -height * 0.22 + index as f32 * height * 0.036,
-                    0.15,
-                    Color::srgb(0.18, 0.46, 0.49),
-                );
-            }
-            for x in [-width * 0.29, width * 0.29] {
-                for y in [-height * 0.27, -height * 0.09] {
-                    spawn_detail_rect(
-                        parent,
-                        meshes,
-                        materials,
-                        width * 0.045,
-                        height * 0.2,
-                        x,
-                        y,
-                        0.14,
-                        Color::srgb(0.08, 0.2, 0.22),
-                    );
-                }
-            }
-            let fan_radius = (height * 0.14).clamp(12.0, 24.0);
-            let fan_center = Vec2::new(0.0, height * 0.18);
-            spawn_detail_circle(
-                parent,
-                meshes,
-                materials,
-                fan_radius + 4.0,
-                fan_center.x,
-                fan_center.y,
-                0.16,
-                Color::srgb(0.13, 0.36, 0.39),
-            );
-            spawn_detail_circle(
-                parent,
-                meshes,
-                materials,
-                fan_radius,
-                fan_center.x,
-                fan_center.y,
-                0.17,
-                Color::srgb(0.025, 0.07, 0.085),
-            );
-            spawn_fan_rotor(parent, meshes, materials, fan_center, fan_radius, rotors);
-            for index in 0..4 {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.035,
-                    height * 0.012,
-                    -width * 0.36,
-                    -height * 0.25 + index as f32 * height * 0.08,
-                    0.18,
-                    Color::srgb(0.24, 0.57, 0.59),
-                );
-            }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.03,
-                height * 0.46,
-                -width * 0.36,
-                -height * 0.08,
-                0.17,
-                Color::srgb(0.24, 0.57, 0.59),
-            );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.72,
-                height * 0.035,
+            let base_h = 3.0;
+            let legs_h = (art_height * 0.1).clamp(4.0, 14.0);
+            let basin_h = (art_height * 0.07).clamp(4.0, 10.0);
+            let shell_h = art_height - base_h - legs_h - basin_h - (art_height * 0.24).max(16.0);
+            let legs_y = bottom + base_h + legs_h * 0.5;
+            let basin_y = bottom + base_h + legs_h + basin_h * 0.5;
+            let shell_bottom = bottom + base_h + legs_h + basin_h;
+            let shell_top = shell_bottom + shell_h;
+
+            // 底座、支腿和集水盘。
+            pen.rect(
+                inner_width * 0.78,
+                base_h,
                 0.0,
-                -height * 0.31,
-                0.2,
-                Color::srgb(0.08, 0.2, 0.22),
+                bottom + base_h * 0.5,
+                0.07,
+                shadow,
             );
+            for sign in [-1.0_f32, 1.0] {
+                pen.rect(
+                    inner_width * 0.06,
+                    legs_h,
+                    sign * inner_width * 0.3,
+                    legs_y,
+                    0.08,
+                    panel,
+                );
+            }
+            if legs_h > 8.0 {
+                let brace = (legs_h / (inner_width * 0.6)).atan();
+                pen.rot(inner_width * 0.6, 1.0, 0.0, legs_y, 0.085, line, brace);
+                pen.rot(inner_width * 0.6, 1.0, 0.0, legs_y, 0.085, line, -brace);
+            }
+            pen.rect(inner_width * 0.84, basin_h, 0.0, basin_y, 0.09, panel);
+            pen.rect(
+                inner_width * 0.74,
+                basin_h * 0.36,
+                0.0,
+                basin_y - basin_h * 0.12,
+                0.1,
+                water,
+            );
+
+            // 塔体：三层收分。
+            let tiers = [(0.72_f32, 0.42_f32), (0.6, 0.33), (0.48, 0.25)];
+            let mut tier_bottom = shell_bottom;
+            for (index, (width_ratio, height_ratio)) in tiers.into_iter().enumerate() {
+                let tier_h = shell_h * height_ratio;
+                pen.rect(
+                    inner_width * width_ratio,
+                    tier_h + 0.5,
+                    0.0,
+                    tier_bottom + tier_h * 0.5,
+                    0.1 + index as f32 * 0.005,
+                    panel,
+                );
+                tier_bottom += tier_h;
+            }
+            let tier1_h = shell_h * 0.42;
+            for index in 0..5 {
+                let y = shell_bottom + tier1_h * (0.14 + index as f32 * 0.18);
+                pen.rect(inner_width * 0.62, 1.1, 0.0, y, 0.12, accent);
+            }
+            let tier2_h = shell_h * 0.33;
+            let tier2_y = shell_bottom + shell_h * 0.42 + tier2_h * 0.5;
+            for x in [-inner_width * 0.2, inner_width * 0.2] {
+                pen.rect(1.0, tier2_h - 2.0, x, tier2_y, 0.12, line);
+            }
+            pen.rect(
+                inner_width * 0.16,
+                tier2_h * 0.62,
+                0.0,
+                tier2_y,
+                0.125,
+                recess,
+            );
+            pen.rect(
+                1.6,
+                tier2_h * 0.22,
+                inner_width * 0.05,
+                tier2_y,
+                0.13,
+                steel,
+            );
+            let tier3_y = shell_bottom + shell_h * 0.75 + shell_h * 0.125;
+            pen.rect(
+                inner_width * 0.2,
+                2.2,
+                -inner_width * 0.06,
+                tier3_y,
+                0.125,
+                steel,
+            );
+
+            // 顶部平台、风机与护栏。
+            pen.rect(inner_width * 0.54, 2.0, 0.0, shell_top + 1.0, 0.115, line);
+            let fan_y = (top + shell_top) * 0.5;
+            let radius = ((top - shell_top) * 0.5 - 6.0)
+                .min(inner_width * 0.17)
+                .max(5.0);
+            pen.ring(radius + 1.2, radius + 4.0, 0.0, fan_y, 0.13, accent);
+            pen.circle(radius + 1.2, 0.0, fan_y, 0.135, shadow);
+            pen.rotor(Vec2::new(0.0, fan_y), radius, rotors);
+            pen.ring(radius * 0.5, radius * 0.5 + 1.0, 0.0, fan_y, 0.225, line);
+            pen.circle(radius * 0.14, 0.0, fan_y, 0.24, steel);
+            for x in [-inner_width * 0.26, inner_width * 0.26] {
+                pen.rect(
+                    1.2,
+                    top - shell_top - 2.0,
+                    x,
+                    (top + shell_top) * 0.5 + 1.0,
+                    0.12,
+                    steel,
+                );
+            }
+            pen.rect(inner_width * 0.54, 1.2, 0.0, top - 1.0, 0.12, accent);
+            pen.rect(
+                inner_width * 0.54,
+                1.0,
+                0.0,
+                (top + shell_top) * 0.5 + 1.0,
+                0.12,
+                line,
+            );
+
+            // 爬梯与出水口。
+            let ladder_x = -inner_width * 0.4;
+            pen.rect(
+                1.6,
+                shell_h + 2.0,
+                ladder_x,
+                shell_bottom + shell_h * 0.5,
+                0.13,
+                accent,
+            );
+            let rung_count = (shell_h / 9.0).clamp(3.0, 8.0) as usize;
+            for index in 0..rung_count {
+                let y =
+                    shell_bottom + 3.0 + index as f32 * (shell_h - 6.0) / (rung_count - 1) as f32;
+                pen.rect(
+                    inner_width * 0.06,
+                    1.1,
+                    ladder_x + inner_width * 0.02,
+                    y,
+                    0.135,
+                    accent,
+                );
+            }
+            pen.rect(
+                inner_width * 0.1,
+                basin_h * 0.5,
+                inner_width * 0.44,
+                basin_y,
+                0.095,
+                panel,
+            );
+            pen.rect(2.4, basin_h * 0.9, right - 1.2, basin_y, 0.11, steel);
         }
         EquipmentKind::HeatExchanger => {
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.82,
-                height * 0.48,
+            let base_h = 3.0;
+            let frame_h = art_height - base_h - 7.0;
+            let frame_y = bottom + base_h + frame_h * 0.5;
+            let frame_w = inner_width - 10.0;
+
+            // 底座与两端压紧板。
+            pen.rect(
+                frame_w + 8.0,
+                base_h,
                 0.0,
-                4.0,
-                0.1,
-                Color::srgb(0.04, 0.11, 0.13),
+                bottom + base_h * 0.5,
+                0.07,
+                shadow,
             );
-            for index in 0..7 {
-                let x = -width * 0.28 + index as f32 * width * 0.0933;
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    (width * 0.024).clamp(3.0, 7.0),
-                    height * 0.38,
+            for sign in [-1.0_f32, 1.0] {
+                pen.rounded(
+                    6.0,
+                    frame_h,
+                    1.5,
+                    sign * (frame_w * 0.5 - 3.0),
+                    frame_y,
+                    0.09,
+                    panel,
+                );
+                pen.rect(
+                    1.2,
+                    1.2,
+                    sign * (frame_w * 0.5 - 3.0),
+                    bottom + base_h * 0.5,
+                    0.1,
+                    steel,
+                );
+            }
+
+            // 板片束、上下导杆和拉紧螺栓。
+            let plate_count = ((frame_w - 18.0) / 5.0).clamp(5.0, 18.0) as usize;
+            let plate_step = (frame_w - 20.0) / (plate_count - 1) as f32;
+            let plate_width = (plate_step * 0.55).clamp(2.0, 5.0);
+            for index in 0..plate_count {
+                let x = -frame_w * 0.5 + 10.0 + index as f32 * plate_step;
+                pen.rect(
+                    plate_width,
+                    frame_h * 0.84,
                     x,
-                    4.0,
-                    0.14,
-                    if index % 2 == 0 {
-                        Color::srgb(0.18, 0.46, 0.49)
-                    } else {
-                        Color::srgb(0.13, 0.36, 0.39)
-                    },
+                    frame_y,
+                    0.1,
+                    if index % 2 == 0 { steel } else { line },
                 );
             }
-            for y in [-height * 0.2, height * 0.28] {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.76,
-                    height * 0.035,
-                    0.0,
-                    y,
-                    0.16,
-                    Color::srgb(0.16, 0.4, 0.43),
-                );
+            pen.rect(
+                frame_w - 4.0,
+                2.0,
+                0.0,
+                frame_y + frame_h * 0.46,
+                0.11,
+                steel,
+            );
+            pen.rect(
+                frame_w - 4.0,
+                2.0,
+                0.0,
+                frame_y - frame_h * 0.46,
+                0.11,
+                steel,
+            );
+            for y in [frame_y + frame_h * 0.3, frame_y - frame_h * 0.3] {
+                pen.rect(frame_w + 6.0, 1.4, 0.0, y, 0.12, accent);
+                for sign in [-1.0_f32, 1.0] {
+                    pen.rect(3.2, 3.2, sign * (frame_w * 0.5 + 1.5), y, 0.125, steel);
+                }
             }
-            for x in [-width * 0.23, width * 0.23] {
-                for y in [-height * 0.22, height * 0.22] {
-                    spawn_detail_circle(
-                        parent,
-                        meshes,
-                        materials,
-                        height * 0.045,
-                        x,
-                        y,
-                        0.18,
-                        Color::srgb(0.34, 0.72, 0.73),
+
+            // 四个水接口、压力表、吊环和排污阀。
+            let nozzle_r = (frame_h * 0.085).clamp(2.6, 6.0);
+            for sx in [-1.0_f32, 1.0] {
+                for sy in [-1.0_f32, 1.0] {
+                    let x = sx * frame_w * 0.27;
+                    let y = frame_y + sy * frame_h * 0.17;
+                    pen.circle(nozzle_r, x, y, 0.14, steel);
+                    pen.circle(nozzle_r * 0.56, x, y, 0.15, recess);
+                }
+            }
+            pen.gauge(
+                frame_w * 0.36,
+                frame_y + frame_h * 0.38,
+                0.15,
+                nozzle_r * 0.8,
+                steel,
+                face,
+                red,
+            );
+            pen.gauge(
+                -frame_w * 0.36,
+                frame_y + frame_h * 0.38,
+                0.15,
+                nozzle_r * 0.8,
+                steel,
+                face,
+                red,
+            );
+            pen.ring(
+                1.6,
+                2.8,
+                frame_w * 0.5 - 3.0,
+                frame_y + frame_h * 0.5 + 3.0,
+                0.13,
+                steel,
+            );
+            pen.rect(1.4, 5.0, frame_w * 0.3, bottom + base_h + 2.5, 0.13, copper);
+            pen.circle(1.6, frame_w * 0.3, bottom + base_h + 5.5, 0.14, red);
+        }
+        EquipmentKind::ControlCabinet => {
+            let plinth_h = 4.0;
+            let cap_h = 3.0;
+            let body_w = (inner_width * 0.74).min(art_height * 0.56);
+            let body_h = (art_height - plinth_h - cap_h - 11.0).max(12.0);
+            let body_y = bottom + plinth_h + body_h * 0.5;
+            let body_top = body_y + body_h * 0.5;
+
+            // 底座、线缆管和柜体。
+            pen.rect(
+                body_w + 8.0,
+                plinth_h,
+                0.0,
+                bottom + plinth_h * 0.5,
+                0.07,
+                shadow,
+            );
+            pen.rect(
+                3.0,
+                body_h + plinth_h,
+                -body_w * 0.5 - 4.5,
+                body_y - plinth_h * 0.5,
+                0.075,
+                steel,
+            );
+            pen.rounded(body_w, body_h, 3.0, 0.0, body_y, 0.08, recess);
+
+            // 双开门：门板、拉手、铰链和散热百叶。
+            let door_w = body_w * 0.5 - 3.0;
+            for sign in [-1.0_f32, 1.0] {
+                let door_x = sign * (door_w * 0.5 + 1.0);
+                pen.rounded(door_w, body_h - 6.0, 2.0, door_x, body_y, 0.09, panel);
+                pen.rect(
+                    2.0,
+                    body_h * 0.12,
+                    sign * 4.0,
+                    body_y - body_h * 0.05,
+                    0.12,
+                    steel,
+                );
+                for hy in [0.32, 0.0, -0.32] {
+                    pen.rect(
+                        2.0,
+                        body_h * 0.06,
+                        sign * (body_w * 0.5 - 1.0),
+                        body_y + hy * body_h,
+                        0.12,
+                        steel,
                     );
-                    spawn_detail_circle(
-                        parent,
-                        meshes,
-                        materials,
-                        height * 0.026,
-                        x,
-                        y,
-                        0.19,
-                        Color::srgb(0.04, 0.11, 0.13),
+                }
+                for index in 0..3 {
+                    pen.rect(
+                        door_w * 0.56,
+                        1.0,
+                        door_x,
+                        body_y - body_h * 0.42 + index as f32 * 3.0,
+                        0.12,
+                        accent,
                     );
                 }
             }
-            spawn_detail_circle(
-                parent,
-                meshes,
-                materials,
-                height * 0.055,
-                width * 0.31,
-                height * 0.24,
-                0.2,
-                Color::srgb(0.68, 0.84, 0.83),
-            );
-        }
-        EquipmentKind::ControlCabinet => {
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.58,
-                height * 0.64,
+
+            // 触摸屏：边框、屏幕和按键。
+            pen.rounded(
+                body_w * 0.56,
+                body_h * 0.18,
+                2.0,
                 0.0,
-                height * 0.01,
-                0.1,
-                Color::srgb(0.055, 0.16, 0.18),
-            );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.62,
-                height * 0.035,
-                0.0,
-                height * 0.34,
+                body_y + body_h * 0.3,
                 0.13,
-                Color::srgb(0.11, 0.3, 0.33),
+                recess,
             );
-            for x in [-width * 0.14, width * 0.14] {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.24,
-                    height * 0.54,
-                    x,
-                    0.0,
-                    0.14,
-                    Color::srgb(0.07, 0.2, 0.22),
-                );
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.025,
-                    height * 0.08,
-                    x + width * 0.075,
-                    -height * 0.01,
-                    0.17,
-                    Color::srgb(0.4, 0.74, 0.72),
+            pen.rect(
+                body_w * 0.4,
+                body_h * 0.1,
+                0.0,
+                body_y + body_h * 0.315,
+                0.14,
+                accent,
+            );
+            for index in 0..4 {
+                pen.circle(
+                    1.0,
+                    (index as f32 - 1.5) * body_w * 0.1,
+                    body_y + body_h * 0.245,
+                    0.15,
+                    steel,
                 );
             }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.25,
-                height * 0.1,
-                0.0,
-                height * 0.2,
-                0.17,
-                Color::srgb(0.02, 0.055, 0.065),
-            );
-            for (index, color) in [
-                Color::srgb(0.2, 0.92, 0.8),
-                Color::srgb(0.94, 0.68, 0.2),
-                Color::srgb(0.26, 0.72, 0.95),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                spawn_detail_circle(
-                    parent,
-                    meshes,
-                    materials,
-                    (height * 0.012).clamp(2.5, 4.0),
-                    -width * 0.1 + index as f32 * width * 0.1,
-                    height * 0.09,
-                    0.19,
+
+            // 指示灯、急停、旋钮、警示牌和铭牌。
+            let led_r = (body_h * 0.016).clamp(1.4, 2.6);
+            for (index, color) in [green, amber, blue].into_iter().enumerate() {
+                pen.led(
+                    (index as f32 - 1.0) * body_w * 0.17,
+                    body_y + body_h * 0.12,
+                    0.15,
                     color,
+                    led_r,
                 );
             }
-            for index in 0..5 {
-                spawn_detail_rect(
-                    parent,
-                    meshes,
-                    materials,
-                    width * 0.24,
-                    height * 0.008,
-                    0.0,
-                    -height * 0.28 + index as f32 * height * 0.023,
-                    0.18,
-                    Color::srgb(0.22, 0.51, 0.53),
-                );
-            }
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.66,
-                height * 0.035,
-                0.0,
-                -height * 0.34,
-                0.12,
-                Color::srgb(0.04, 0.11, 0.13),
+            pen.circle(
+                led_r * 2.0,
+                body_w * 0.3,
+                body_y + body_h * 0.12,
+                0.15,
+                warning,
             );
-            spawn_detail_rect(
-                parent,
-                meshes,
-                materials,
-                width * 0.035,
-                height * 0.7,
-                -width * 0.38,
-                -height * 0.03,
+            pen.circle(
+                led_r * 1.25,
+                body_w * 0.3,
+                body_y + body_h * 0.12,
+                0.16,
+                red,
+            );
+            pen.circle(
+                led_r * 1.4,
+                -body_w * 0.3,
+                body_y + body_h * 0.12,
+                0.15,
+                steel,
+            );
+            pen.rect(
+                body_w * 0.14,
+                body_h * 0.06,
+                body_w * 0.2,
+                body_y - body_h * 0.14,
+                0.14,
+                warning,
+            );
+            pen.rect(
+                body_w * 0.16,
+                body_h * 0.04,
+                -body_w * 0.2,
+                body_y - body_h * 0.14,
+                0.14,
+                steel,
+            );
+
+            // 顶盖、信号灯和桥架。
+            let cap_top = body_top + cap_h;
+            pen.rect(body_w + 6.0, cap_h, 0.0, body_top + cap_h * 0.5, 0.1, line);
+            pen.rect(3.0, 3.0, body_w * 0.3, cap_top + 1.5, 0.1, steel);
+            pen.led(body_w * 0.3, cap_top + 5.5, 0.12, amber, 2.4);
+            pen.rect(
+                body_w * 0.5,
+                2.0,
+                -body_w * 0.15,
+                cap_top + 1.0,
                 0.1,
-                Color::srgb(0.16, 0.4, 0.43),
+                shadow,
             );
+            for index in 0..3 {
+                pen.circle(
+                    1.4,
+                    -body_w * 0.3 + index as f32 * body_w * 0.15,
+                    cap_top + 3.2,
+                    0.12,
+                    accent,
+                );
+            }
         }
     }
-}
 
-#[allow(clippy::too_many_arguments)]
-fn spawn_detail_rect(
-    parent: &mut ChildSpawnerCommands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<ColorMaterial>,
-    width: f32,
-    height: f32,
-    x: f32,
-    y: f32,
-    z: f32,
-    color: Color,
-) {
-    parent.spawn((
-        Mesh2d(meshes.add(Rectangle::new(width, height))),
-        MeshMaterial2d(color_material(materials, color)),
-        Transform::from_xyz(x, y, z),
-    ));
-}
-
-#[allow(clippy::too_many_arguments)]
-fn spawn_detail_circle(
-    parent: &mut ChildSpawnerCommands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<ColorMaterial>,
-    radius: f32,
-    x: f32,
-    y: f32,
-    z: f32,
-    color: Color,
-) {
-    parent.spawn((
-        Mesh2d(meshes.add(Circle::new(radius))),
-        MeshMaterial2d(color_material(materials, color)),
-        Transform::from_xyz(x, y, z),
-    ));
-}
-
-#[allow(clippy::too_many_arguments)]
-fn spawn_detail_ring(
-    parent: &mut ChildSpawnerCommands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<ColorMaterial>,
-    inner_radius: f32,
-    outer_radius: f32,
-    x: f32,
-    y: f32,
-    z: f32,
-    color: Color,
-) {
-    parent.spawn((
-        Mesh2d(meshes.add(Annulus::new(inner_radius, outer_radius))),
-        MeshMaterial2d(color_material(materials, color)),
-        Transform::from_xyz(x, y, z),
-    ));
-}
-
-#[allow(clippy::too_many_arguments)]
-fn spawn_detail_rect_rot(
-    parent: &mut ChildSpawnerCommands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<ColorMaterial>,
-    width: f32,
-    height: f32,
-    x: f32,
-    y: f32,
-    z: f32,
-    color: Color,
-    rotation: f32,
-) {
-    parent.spawn((
-        Mesh2d(meshes.add(Rectangle::new(width, height))),
-        MeshMaterial2d(color_material(materials, color)),
-        Transform::from_xyz(x, y, z).with_rotation(Quat::from_rotation_z(rotation)),
-    ));
-}
-
-fn spawn_fan_rotor(
-    parent: &mut ChildSpawnerCommands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<ColorMaterial>,
-    center: Vec2,
-    radius: f32,
-    rotors: &mut Vec<Entity>,
-) {
-    let rotor = parent
-        .spawn((
-            Transform::from_xyz(center.x, center.y, 0.2),
-            HmiRotor {
-                axis: RotorAxis::LocalZ,
-            },
-            HmiSpin::default(),
-            Visibility::Inherited,
-        ))
-        .id();
-    rotors.push(rotor);
-    parent
-        .commands()
-        .entity(rotor)
-        .with_children(|rotor_parent| {
-            let blade = color_material(materials, Color::srgb(0.24, 0.62, 0.64));
-            for angle in [0.0_f32, 2.094, 4.188] {
-                rotor_parent.spawn((
-                    Mesh2d(meshes.add(Rectangle::new(radius * 0.88, 5.0))),
-                    MeshMaterial2d(blade.clone()),
-                    Transform::from_xyz(0.0, 0.0, 0.0).with_rotation(Quat::from_rotation_z(angle)),
-                ));
-            }
-            rotor_parent.spawn((
-                Mesh2d(meshes.add(Circle::new(radius * 0.13))),
-                MeshMaterial2d(color_material(materials, Color::srgb(0.37, 0.87, 0.82))),
-                Transform::from_xyz(0.0, 0.0, 0.02),
-            ));
-        });
+    spawn_text(
+        pen.parent,
+        font,
+        label,
+        label_size,
+        Color::srgb(0.8, 0.91, 0.92),
+        Anchor::CENTER,
+        Vec2::new(0.0, -height * 0.5 + label_band * 0.5),
+        0.3,
+    );
 }
 
 pub fn apply_gauge_progress(

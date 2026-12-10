@@ -50,6 +50,67 @@ pub fn standard_material(
     })
 }
 
+/// 拉丝金属：法兰、螺栓、轴、导杆等需要高光的零件。
+pub fn metal_material(
+    materials: &mut Assets<StandardMaterial>,
+    color: Color,
+) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial {
+        base_color: color,
+        metallic: 0.55,
+        perceptual_roughness: 0.3,
+        ..default()
+    })
+}
+
+/// 哑光：橡胶、保温层、减振垫。
+pub fn matte_material(
+    materials: &mut Assets<StandardMaterial>,
+    color: Color,
+) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial {
+        base_color: color,
+        metallic: 0.0,
+        perceptual_roughness: 0.92,
+        ..default()
+    })
+}
+
+/// 自发光：指示灯、屏幕、状态灯。
+pub fn glow_material(
+    materials: &mut Assets<StandardMaterial>,
+    color: Color,
+    strength: f32,
+) -> Handle<StandardMaterial> {
+    let linear = color.to_linear();
+    materials.add(StandardMaterial {
+        base_color: color,
+        emissive: LinearRgba::rgb(
+            linear.red * strength,
+            linear.green * strength,
+            linear.blue * strength,
+        ),
+        metallic: 0.0,
+        perceptual_roughness: 0.4,
+        ..default()
+    })
+}
+
+/// 半透明：玻璃视窗、表盘、水面。
+pub fn glass_material(
+    materials: &mut Assets<StandardMaterial>,
+    color: Color,
+    alpha: f32,
+) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial {
+        base_color: color.with_alpha(alpha),
+        metallic: 0.0,
+        perceptual_roughness: 0.08,
+        alpha_mode: AlphaMode::Blend,
+        ..default()
+    })
+}
+
 pub fn panel_border(
     parent: &mut ChildSpawnerCommands,
     meshes: &mut Assets<Mesh>,

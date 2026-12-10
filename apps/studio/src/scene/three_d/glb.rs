@@ -1,4 +1,7 @@
+use super::kit::{PartKit, axis_rotation};
 use super::*;
+
+const TAU: f32 = std::f32::consts::TAU;
 
 pub(super) fn spawn_glb(
     parent: &mut ChildSpawnerCommands,
@@ -49,43 +52,76 @@ pub(super) fn spawn_rotor_group(
         .id()
 }
 
+/// 给转子组安装轮毂、导流罩和带扭角的叶片。
+#[allow(clippy::too_many_arguments)]
 pub(super) fn commands_add_blades(
     parent: &mut ChildSpawnerCommands,
     meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
     rotor: Entity,
+    kit: &PartKit,
     radius: f32,
     node_id: &str,
     axis: RotorAxis,
+    blade_count: usize,
 ) {
+    let hub_radius = radius * 0.22;
+    let blade_length = radius - hub_radius * 0.5;
+    let chord = (radius * 0.36).max(0.05);
+    let thickness = (radius * 0.04).max(0.012);
+    let pitch = 0.5;
+    let forward = match axis {
+        RotorAxis::LocalX => Vec3::X,
+        RotorAxis::LocalY => Vec3::Y,
+        RotorAxis::LocalZ => Vec3::Z,
+    };
     parent
         .commands()
         .entity(rotor)
         .insert(HmiRotor { axis })
         .with_children(|rotor_parent| {
-            let blade = standard_material(materials, Color::srgb(0.18, 0.61, 0.62));
-            for angle in [0.0_f32, 2.094, 4.188] {
-                let (mesh, transform) = match axis {
+            rotor_parent.spawn((
+                Mesh3d(meshes.add(Cylinder::new(hub_radius, hub_radius * 1.1))),
+                MeshMaterial3d(kit.steel.clone()),
+                Transform::from_rotation(axis_rotation(axis)),
+                HmiPickable {
+                    node_id: node_id.to_string(),
+                },
+            ));
+            rotor_parent.spawn((
+                Mesh3d(meshes.add(Sphere::new(hub_radius * 0.9))),
+                MeshMaterial3d(kit.accent.clone()),
+                Transform::from_translation(forward * hub_radius * 0.55),
+                HmiPickable {
+                    node_id: node_id.to_string(),
+                },
+            ));
+            for index in 0..blade_count {
+                let angle = index as f32 / blade_count as f32 * TAU;
+                let (mesh, spin, radial, twist) = match axis {
                     RotorAxis::LocalZ => (
-                        Cuboid::new(radius * 1.35, 0.1, 0.05),
-                        Transform::from_xyz(0.0, 0.0, 0.0)
-                            .with_rotation(Quat::from_rotation_z(angle)),
+                        Cuboid::new(blade_length, chord, thickness),
+                        Quat::from_rotation_z(angle),
+                        Vec3::X,
+                        Quat::from_rotation_x(pitch),
                     ),
                     RotorAxis::LocalY => (
-                        Cuboid::new(radius * 1.35, 0.05, 0.1),
-                        Transform::from_xyz(0.0, 0.0, 0.0)
-                            .with_rotation(Quat::from_rotation_y(angle)),
+                        Cuboid::new(blade_length, thickness, chord),
+                        Quat::from_rotation_y(angle),
+                        Vec3::X,
+                        Quat::from_rotation_x(pitch),
                     ),
                     RotorAxis::LocalX => (
-                        Cuboid::new(0.05, radius * 1.35, 0.1),
-                        Transform::from_xyz(0.0, 0.0, 0.0)
-                            .with_rotation(Quat::from_rotation_x(angle)),
+                        Cuboid::new(thickness, blade_length, chord),
+                        Quat::from_rotation_x(angle),
+                        Vec3::Y,
+                        Quat::from_rotation_y(pitch),
                     ),
                 };
+                let center = hub_radius * 0.5 + blade_length * 0.5;
                 rotor_parent.spawn((
                     Mesh3d(meshes.add(mesh)),
-                    MeshMaterial3d(blade.clone()),
-                    transform,
+                    MeshMaterial3d(kit.blade.clone()),
+                    Transform::from_translation(spin * radial * center).with_rotation(spin * twist),
                     HmiPickable {
                         node_id: node_id.to_string(),
                     },
