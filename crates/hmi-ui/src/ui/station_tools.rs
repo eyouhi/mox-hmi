@@ -43,10 +43,10 @@ pub fn StationComposer() -> Element {
                 }
             }
             div { class: "composer-tools", role: "group", aria_label: "绘制工具",
-                ToolButton { tool: CanvasTool::Select, active: tool, glyph: "⌖", label: "选择", test_id: "canvas-tool-select" }
-                ToolButton { tool: CanvasTool::Pen, active: tool, glyph: "✎", label: "钢笔", test_id: "canvas-tool-pen" }
-                ToolButton { tool: CanvasTool::Rectangle, active: tool, glyph: "▭", label: "区域", test_id: "canvas-tool-rect" }
-                ToolButton { tool: CanvasTool::Text, active: tool, glyph: "T", label: "文本", test_id: "canvas-tool-text" }
+                ToolButton { tool: CanvasTool::Select, active: tool, label: "选择", test_id: "canvas-tool-select" }
+                ToolButton { tool: CanvasTool::Pen, active: tool, label: "钢笔", test_id: "canvas-tool-pen" }
+                ToolButton { tool: CanvasTool::Rectangle, active: tool, label: "区域", test_id: "canvas-tool-rect" }
+                ToolButton { tool: CanvasTool::Text, active: tool, label: "文本", test_id: "canvas-tool-text" }
             }
             div { class: "composer-divider", aria_hidden: "true" }
             div { class: "composer-backgrounds", role: "group", aria_label: "背景风格",
@@ -100,7 +100,6 @@ pub fn StationComposer() -> Element {
 fn ToolButton(
     tool: CanvasTool,
     active: CanvasTool,
-    glyph: &'static str,
     label: &'static str,
     test_id: &'static str,
 ) -> Element {
@@ -114,8 +113,34 @@ fn ToolButton(
                 bridge::set_canvas_tool(tool);
                 focus_canvas();
             },
-            span { class: "composer-tool-glyph", aria_hidden: "true", "{glyph}" }
+            span { class: "composer-tool-glyph", aria_hidden: "true", {tool_icon(tool)} }
             span { "{label}" }
         }
+    }
+}
+
+/// 24×24 线性图标。用内联 SVG 而不是字体符号：Noto Serif CJK SC 不含 ⌖ ✎ ▭，
+/// 原生端没有系统字体回退时这些符号会渲染成缺字方框。
+fn tool_icon(tool: CanvasTool) -> Element {
+    let body = match tool {
+        CanvasTool::Select => rsx! {
+            path { d: "M6 3.5 L6 17.6 L10 14.2 L12.6 20 L15 18.9 L12.4 13.2 L18 13 Z" }
+        },
+        CanvasTool::Pen => rsx! {
+            path { d: "M12 2.8 L16.8 10.2 L14.6 18.6 H9.4 L7.2 10.2 Z" }
+            path { d: "M12 2.8 V11.4" }
+            circle { class: "is-fill", cx: "12", cy: "13.2", r: "1.3" }
+            path { d: "M9.4 18.6 V21 H14.6 V18.6" }
+        },
+        CanvasTool::Rectangle => rsx! {
+            rect { x: "3.5", y: "5.5", width: "17", height: "13", rx: "1.5" }
+        },
+        CanvasTool::Text => rsx! {
+            path { d: "M5.5 6.5 H18.5 M12 6.5 V18" }
+            path { d: "M8.5 18 H15.5" }
+        },
+    };
+    rsx! {
+        svg { view_box: "0 0 24 24", {body} }
     }
 }

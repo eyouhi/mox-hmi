@@ -266,7 +266,10 @@ impl Harness {
         self.wait_visible("reset-view-button", Duration::from_secs(5))?;
         self.click("reset-view-button")?;
         let fan_before = self.text("supply-fan-state")?;
-        self.click("button-supply-fan")?;
+        // 顶栏没有镜像按钮了：直接点击画布上的「启动/停止送风机」节点，
+        // 即设计坐标 (840,720,260,72) 的中心。
+        let (fan_x, fan_y) = self.design_to_page(970.0, 756.0)?;
+        self.click_at(fan_x, fan_y)?;
         self.wait_text_ne("supply-fan-state", &fan_before, Duration::from_secs(5))?;
         self.click("run-exit")?;
         self.wait_visible("inspector", Duration::from_secs(5))?;

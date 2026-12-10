@@ -1069,9 +1069,19 @@ ul.tag-rows {
   place-items: center;
   min-width: 0.95rem;
   color: #a9ecff;
-  font-size: 0.72rem;
-  line-height: 1;
 }
+
+.composer-tool-glyph svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.composer-tool-glyph .is-fill { fill: currentColor; stroke: none; }
 
 .composer-tool:hover,
 .composer-bg:hover,

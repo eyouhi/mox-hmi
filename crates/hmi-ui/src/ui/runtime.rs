@@ -1,7 +1,7 @@
 use super::common::sanitize_test_id;
 use crate::bridge::{self, EngineStatus, WorkspaceMode};
 use dioxus::prelude::*;
-use hmi_core::{ButtonAction, TagValue, format_tag_value, station_2d_page_id, station_3d_page_id};
+use hmi_core::{TagValue, format_tag_value, station_2d_page_id, station_3d_page_id};
 
 #[component]
 pub fn DeviceLabels3D() -> Element {
@@ -204,26 +204,6 @@ pub fn RuntimeTopbar() -> Element {
                 class: "runtime-value",
                 "data-testid": "runtime-tag-bas-supply-fan-freq",
                 "{fan_freq}"
-            }
-            button {
-                class: "toolbar-button",
-                "data-testid": "button-supply-fan",
-                onclick: move |_| {
-                    let action = ButtonAction::ToggleTag {
-                        tag_id: "bas.supply_fan.run".to_string(),
-                    };
-                    match bridge::invoke_button_action(&action) {
-                        Ok(()) => {
-                            bridge::select_node(Some("node.button.fan".to_string()));
-                            #[cfg(target_arch = "wasm32")]
-                            web_sys::console::log_1(&wasm_bindgen::JsValue::from_str(
-                                "MOX HMI button: ToggleTag { tag_id: \"bas.supply_fan.run\" }",
-                            ));
-                        }
-                        Err(error) => bridge::set_notice(bridge::NoticeLevel::Error, error.to_string()),
-                    }
-                },
-                "送风机启停"
             }
             if !runtime_only {
                 button {
