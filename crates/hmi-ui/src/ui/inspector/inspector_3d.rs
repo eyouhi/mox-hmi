@@ -185,7 +185,9 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                     | DeviceModel::Chiller { size, color }
                     | DeviceModel::CoolingTower { size, color }
                     | DeviceModel::HeatExchanger { size, color }
-                    | DeviceModel::ControlCabinet { size, color } => {
+                    | DeviceModel::ControlCabinet { size, color }
+                    | DeviceModel::FireHydrant { size, color }
+                    | DeviceModel::Turnstile { size, color } => {
                         let variant = match &node.model {
                             DeviceModel::Ahu { .. } => "Ahu",
                             DeviceModel::Fan { .. } => "Fan",
@@ -194,6 +196,8 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                             DeviceModel::CoolingTower { .. } => "CoolingTower",
                             DeviceModel::HeatExchanger { .. } => "HeatExchanger",
                             DeviceModel::ControlCabinet { .. } => "ControlCabinet",
+                            DeviceModel::FireHydrant { .. } => "FireHydrant",
+                            DeviceModel::Turnstile { .. } => "Turnstile",
                             _ => "Device",
                         };
                         rsx! {
@@ -214,7 +218,9 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                                             | DeviceModel::Chiller { size, .. }
                                             | DeviceModel::CoolingTower { size, .. }
                                             | DeviceModel::HeatExchanger { size, .. }
-                                            | DeviceModel::ControlCabinet { size, .. } => size[axis] = value.max(0.01),
+                                            | DeviceModel::ControlCabinet { size, .. }
+                                            | DeviceModel::FireHydrant { size, .. }
+                                            | DeviceModel::Turnstile { size, .. } => size[axis] = value.max(0.01),
                                             _ => {}
                                         }
                                         update_3d(&screen_id, node);
@@ -237,7 +243,9 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                                             | DeviceModel::Chiller { color, .. }
                                             | DeviceModel::CoolingTower { color, .. }
                                             | DeviceModel::HeatExchanger { color, .. }
-                                            | DeviceModel::ControlCabinet { color, .. } => *color = HexColor(value),
+                                            | DeviceModel::ControlCabinet { color, .. }
+                                            | DeviceModel::FireHydrant { color, .. }
+                                            | DeviceModel::Turnstile { color, .. } => *color = HexColor(value),
                                             _ => {}
                                         }
                                         update_3d(&screen_id, node);
@@ -304,9 +312,17 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                             },
                         }
                     },
-                    DeviceModel::Valve { size, color } => rsx! {
+                    DeviceModel::Valve { size, color }
+                    | DeviceModel::SmokeDetector { size, color }
+                    | DeviceModel::ManualCallPoint { size, color } => {
+                        let size_label = match &node.model {
+                            DeviceModel::SmokeDetector { .. } => "探头直径",
+                            DeviceModel::ManualCallPoint { .. } => "外形边长",
+                            _ => "阀体尺寸",
+                        };
+                        rsx! {
                         NumberField {
-                            label: "阀体尺寸".to_string(),
+                            label: size_label.to_string(),
                             test_id: "model-size".to_string(),
                             value: *size,
                             disabled: false,
@@ -315,8 +331,13 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                                 let node = node.clone();
                                 move |value: f32| {
                                     let mut node = (*node).clone();
-                                    if let DeviceModel::Valve { size, .. } = &mut node.model {
-                                        *size = value.max(0.01);
+                                    match &mut node.model {
+                                        DeviceModel::Valve { size, .. }
+                                        | DeviceModel::SmokeDetector { size, .. }
+                                        | DeviceModel::ManualCallPoint { size, .. } => {
+                                            *size = value.max(0.01);
+                                        }
+                                        _ => {}
                                     }
                                     update_3d(&screen_id, node);
                                 }
@@ -331,14 +352,20 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                                 let node = node.clone();
                                 move |value: String| {
                                     let mut node = (*node).clone();
-                                    if let DeviceModel::Valve { color, .. } = &mut node.model {
-                                        *color = HexColor(value);
+                                    match &mut node.model {
+                                        DeviceModel::Valve { color, .. }
+                                        | DeviceModel::SmokeDetector { color, .. }
+                                        | DeviceModel::ManualCallPoint { color, .. } => {
+                                            *color = HexColor(value);
+                                        }
+                                        _ => {}
                                     }
                                     update_3d(&screen_id, node);
                                 }
                             },
                         }
-                    },
+                        }
+                    }
                     DeviceModel::Glb { path } => rsx! {
                         TextField {
                             label: "GLB 路径".to_string(),

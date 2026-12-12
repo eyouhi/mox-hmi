@@ -66,13 +66,18 @@ pub(super) fn progress_bindings(project: &ProjectDocument, tag_id: &str) -> Vec<
     }]
 }
 
-pub(super) fn fan_action(project: &ProjectDocument) -> Option<ButtonAction> {
+/// 可写 Bool 点位对应的开关按钮动作；点位不存在或不可写时不生成按钮。
+pub(super) fn toggle_action(project: &ProjectDocument, tag_id: &str) -> Option<ButtonAction> {
     project
-        .tag("bas.supply_fan.run")
+        .tag(tag_id)
         .filter(|tag| tag.writable && tag.value_type == TagValueType::Bool)
         .map(|tag| ButtonAction::ToggleTag {
             tag_id: tag.id.clone(),
         })
+}
+
+pub(super) fn fan_action(project: &ProjectDocument) -> Option<ButtonAction> {
+    toggle_action(project, "bas.supply_fan.run")
 }
 
 pub(super) struct PageBuilder<'a> {
@@ -202,6 +207,21 @@ impl<'a> PageBuilder<'a> {
         tag_id: &str,
         bounds: Rect,
     ) {
+        self.signal(project, suffix, label, tag_id, bounds, GREEN, "#31424b");
+    }
+
+    /// 状态灯：投入 / 触发时显示 `on` 颜色，待命时显示 `off` 颜色。
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn signal(
+        &mut self,
+        project: &ProjectDocument,
+        suffix: &str,
+        label: &str,
+        tag_id: &str,
+        bounds: Rect,
+        on: &str,
+        off: &str,
+    ) {
         self.push(
             suffix,
             label,
@@ -210,7 +230,7 @@ impl<'a> PageBuilder<'a> {
             Widget2D::StatusLamp {
                 label: label.into(),
             },
-            bool_color_bindings(project, tag_id, GREEN, "#31424b"),
+            bool_color_bindings(project, tag_id, on, off),
         );
     }
 
@@ -575,7 +595,18 @@ pub(super) fn scene_bindings(project: &ProjectDocument, kind: SceneKind) -> Vec<
         SceneKind::HeatExchanger => {
             bool_color_bindings(project, "bas.chilled_pump.run", "#2b8f89", "#173b3d")
         }
-        SceneKind::Duct | SceneKind::Pipe | SceneKind::ControlCabinet => Vec::new(),
+        SceneKind::SmokeDetector => {
+            bool_color_bindings(project, "fas.detector.hall", "#ff5a5a", "#2a3f47")
+        }
+        SceneKind::ManualCallPoint => {
+            bool_color_bindings(project, "fas.mcp.hall", "#ff5a5a", "#2a3f47")
+        }
+        SceneKind::Turnstile => {
+            bool_color_bindings(project, "afc.gate.in.open", "#2aa38f", "#173c3b")
+        }
+        SceneKind::Duct | SceneKind::Pipe | SceneKind::ControlCabinet | SceneKind::FireHydrant => {
+            Vec::new()
+        }
     }
 }
 
@@ -622,6 +653,22 @@ pub(super) fn scene_model(kind: SceneKind) -> DeviceModel {
         SceneKind::ControlCabinet => DeviceModel::ControlCabinet {
             size: [1.4, 2.0, 0.9],
             color: hx("#2b4a54"),
+        },
+        SceneKind::SmokeDetector => DeviceModel::SmokeDetector {
+            size: 0.34,
+            color: hx("#c8d2d4"),
+        },
+        SceneKind::ManualCallPoint => DeviceModel::ManualCallPoint {
+            size: 0.28,
+            color: hx("#b8322c"),
+        },
+        SceneKind::FireHydrant => DeviceModel::FireHydrant {
+            size: [0.8, 1.6, 0.26],
+            color: hx("#a8322c"),
+        },
+        SceneKind::Turnstile => DeviceModel::Turnstile {
+            size: [1.6, 1.0, 1.0],
+            color: hx("#3b5a63"),
         },
     }
 }

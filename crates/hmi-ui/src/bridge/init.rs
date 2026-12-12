@@ -7,6 +7,7 @@ pub fn initialize() -> Result<(), String> {
     ensure_native_runtime();
     #[cfg(target_arch = "wasm32")]
     ensure_web_runtime();
+    restore_panel_layout();
     if SESSION.with(|slot| slot.borrow().is_some()) {
         publish_session_state();
         return Ok(());
@@ -64,7 +65,10 @@ pub fn initialize() -> Result<(), String> {
 pub(super) fn upgrade_legacy_station_project(
     mut project: ProjectDocument,
 ) -> (ProjectDocument, bool) {
-    if project.id != "project.bas_demo" {
+    if !matches!(
+        project.id.as_str(),
+        "project.bas_demo" | "project.station_demo"
+    ) {
         return (project, false);
     }
     let has_station_pages = project
@@ -78,6 +82,15 @@ pub(super) fn upgrade_legacy_station_project(
     }
 
     let mut changed = false;
+    for tag in station_tags() {
+        if project.tags.len() >= MAX_TAGS {
+            break;
+        }
+        if project.tag(&tag.id).is_none() {
+            project.tags.push(tag);
+            changed = true;
+        }
+    }
     for screen in station_screen_pairs(&project) {
         if project.screen(screen.id()).is_none() {
             project.screens.push(screen);
@@ -197,18 +210,22 @@ fn ensure_native_runtime() {
     use std::sync::Once;
 
     static INIT: Once = Once::new();
-    INIT.call_once(|| {
-        fn root() -> Element {
-            rsx! {}
-        }
+    INIT.call_once(pin_runtime_on_current_thread);
+}
 
-        let mut dom = dioxus::core::VirtualDom::new(root);
-        dom.rebuild_in_place();
-        let runtime = dom.runtime();
-        let guard = dioxus::core::RuntimeGuard::new(runtime);
-        std::mem::forget(dom);
-        std::mem::forget(guard);
-    });
+/// 在当前线程固定一个 Dioxus 运行时，让全局信号可以在组件之外读写。
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn pin_runtime_on_current_thread() {
+    fn root() -> Element {
+        rsx! {}
+    }
+
+    let mut dom = dioxus::core::VirtualDom::new(root);
+    dom.rebuild_in_place();
+    let runtime = dom.runtime();
+    let guard = dioxus::core::RuntimeGuard::new(runtime);
+    std::mem::forget(dom);
+    std::mem::forget(guard);
 }
 
 /// Keep the Web UI runtime on the thread stack for the Bevy render loop.

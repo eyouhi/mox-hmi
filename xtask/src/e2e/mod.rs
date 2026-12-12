@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const TOTAL_FLOWS: usize = 22;
+const TOTAL_FLOWS: usize = 23;
 const DEFAULT_CHROME: &str = "/tmp/chrome-dl/app/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
 const BROWSER_ARGS: &[&str] = &[
     "--enable-unsafe-webgpu",
@@ -28,6 +28,12 @@ const BROWSER_ARGS: &[&str] = &[
     "--disable-backgrounding-occluded-windows",
     "--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling",
 ];
+
+// headless_chrome 的浏览器级事件循环空闲超过这个时长就会退出，之后任何浏览器级事件
+// （例如整页刷新引起的 TargetInfoChanged）都会让传输层关闭整条连接。全量验收里
+// 流程 3 与流程 23 的刷新之间可能好几分钟没有浏览器级事件，所以留足余量。
+// 这个值同时也是单次 CDP 调用的等待上限。
+const IDLE_BROWSER_TIMEOUT: Duration = Duration::from_secs(1800);
 
 const GAMEPAD_MOCK: &str = r#"
 (() => {
@@ -233,6 +239,7 @@ fn option_value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
 
 mod driver;
 mod flows_edit;
+mod flows_layout;
 mod flows_scene;
 mod flows_startup;
 mod gamepad;

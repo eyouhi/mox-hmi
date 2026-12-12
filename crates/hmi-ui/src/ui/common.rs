@@ -1,5 +1,26 @@
 use crate::bridge;
+use dioxus::prelude::*;
 use hmi_core::{BindingTarget, DeviceModel, HmiError, TagValueType, Widget2D};
+
+/// 面板折叠箭头的方向。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Chevron {
+    Left,
+    Right,
+}
+
+/// 面板折叠箭头。用内联 SVG 而不是字体符号，避免原生端缺字。
+pub fn chevron_icon(direction: Chevron) -> Element {
+    let path = match direction {
+        Chevron::Left => "M14.5 5.5 L8 12 L14.5 18.5",
+        Chevron::Right => "M9.5 5.5 L16 12 L9.5 18.5",
+    };
+    rsx! {
+        svg { class: "chevron-icon", view_box: "0 0 24 24",
+            path { d: "{path}" }
+        }
+    }
+}
 
 pub fn sanitize_test_id(value: &str) -> String {
     value
@@ -56,6 +77,10 @@ pub fn model_label(model: &DeviceModel) -> &'static str {
         DeviceModel::CoolingTower { .. } => "3D CoolingTower",
         DeviceModel::HeatExchanger { .. } => "3D HeatExchanger",
         DeviceModel::ControlCabinet { .. } => "3D ControlCabinet",
+        DeviceModel::SmokeDetector { .. } => "3D SmokeDetector",
+        DeviceModel::ManualCallPoint { .. } => "3D ManualCallPoint",
+        DeviceModel::FireHydrant { .. } => "3D FireHydrant",
+        DeviceModel::Turnstile { .. } => "3D Turnstile",
         DeviceModel::Glb { .. } => "3D GLB",
     }
 }

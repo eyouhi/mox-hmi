@@ -55,9 +55,19 @@ pub fn create_screen(three_d: bool) -> Result<String, String> {
 }
 
 pub fn ensure_station_pages() -> Result<String, String> {
-    let project = project();
+    let mut project = project();
     let mut commands = Vec::new();
     let mut created = 0usize;
+    // 页面模板按站点点位绑定，先补点位再生成画面，生成的画面才带上绑定。
+    for tag in station_tags() {
+        if project.tags.len() >= MAX_TAGS {
+            break;
+        }
+        if project.tag(&tag.id).is_none() {
+            commands.push(EditorCommand::AddTag { tag: tag.clone() });
+            project.tags.push(tag);
+        }
+    }
     for screen in station_screen_pairs(&project) {
         if project.screen(screen.id()).is_none() {
             commands.push(EditorCommand::AddScreen { screen });
@@ -84,7 +94,7 @@ pub fn ensure_station_pages() -> Result<String, String> {
     } else {
         set_notice(
             NoticeLevel::Info,
-            "已打开专业画面集：18 个专业均含 2D 工艺页和配套 3D 机房。",
+            format!("已打开专业画面集：{STATION_PAGE_COUNT} 个专业均含 2D 工艺页和配套 3D 机房。"),
         );
     }
     Ok(FIRST_STATION_PAGE_ID.to_string())

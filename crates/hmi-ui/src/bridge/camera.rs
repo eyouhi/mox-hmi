@@ -21,7 +21,13 @@ pub fn set_view_focus_3d(focus: [f32; 3]) {
 }
 
 pub fn set_zoom_2d(zoom: f32) {
+    let previous = ZOOM_2D.with(Cell::get);
     ZOOM_2D.with(|cell| cell.set(zoom));
+    // 引擎每帧同步一次缩放：只在状态栏显示的整数百分比变化时通知界面，
+    // 否则滚轮缩放后读数不会刷新。
+    if (previous * 100.0).round() != (zoom * 100.0).round() {
+        *ZOOM_2D_REVISION.write() += 1;
+    }
 }
 
 pub fn request_camera_view_2d(center: [f32; 2], zoom: f32) {

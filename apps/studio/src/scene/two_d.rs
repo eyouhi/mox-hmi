@@ -300,11 +300,28 @@ pub(crate) fn spawn_node(
                     MeshMaterial2d(track_color),
                     Transform::from_xyz(track_pos.x, track_pos.y, 0.2),
                 ));
+                // 初始按 0 进度摆放，与 apply_gauge_progress(0.0) 一致：
+                // 未绑定点位的仪表条只显示空槽，不会有一半填充悬在卡片外。
+                let fill_size = Vec2::new(track_size.x, track_size.y - 4.0);
+                let fill_transform = match direction {
+                    BarDirection::Horizontal => Transform::from_xyz(
+                        track_pos.x - fill_size.x * 0.5 + fill_size.x * 0.0005,
+                        track_pos.y,
+                        0.3,
+                    )
+                    .with_scale(Vec3::new(0.001, 1.0, 1.0)),
+                    BarDirection::Vertical => Transform::from_xyz(
+                        track_pos.x - track_size.x * 0.5,
+                        -fill_size.y * 0.5 + fill_size.y * 0.0005,
+                        0.3,
+                    )
+                    .with_scale(Vec3::new(1.0, 0.001, 1.0)),
+                };
                 let fill = parent
                     .spawn((
-                        Mesh2d(meshes.add(Rectangle::new(track_size.x, track_size.y - 4.0))),
+                        Mesh2d(meshes.add(Rectangle::new(fill_size.x, fill_size.y))),
                         MeshMaterial2d(fill_color.clone()),
-                        Transform::from_xyz(track_pos.x - track_size.x * 0.5, track_pos.y, 0.3),
+                        fill_transform,
                     ))
                     .id();
                 visual.materials.push(fill_color);
@@ -2214,6 +2231,280 @@ fn spawn_equipment(
                     cap_top + 3.2,
                     0.12,
                     accent,
+                );
+            }
+        }
+        EquipmentKind::SmokeDetector => {
+            let housing = Color::srgb(0.74, 0.8, 0.81);
+            let shade = Color::srgb(0.5, 0.58, 0.6);
+            let radius = (art_height.min(inner_width) * 0.36).clamp(6.0, 40.0);
+            let base_h = (art_height * 0.16).clamp(2.5, 8.0);
+            let base_w = radius * 1.7;
+            let plate_y = top - 1.5;
+            let base_y = plate_y - 1.5 - base_h * 0.5;
+            let center_y = plate_y - 3.0 - base_h - radius * 0.5;
+
+            // 吊顶线、安装底座和探头外壳。
+            pen.rect(inner_width * 0.86, 3.0, 0.0, plate_y, 0.07, line);
+            pen.rect(base_w, base_h, 0.0, base_y, 0.08, shade);
+            pen.rect(
+                base_w * 0.3,
+                1.0,
+                0.0,
+                base_y - base_h * 0.5 + 0.5,
+                0.09,
+                line,
+            );
+            pen.circle(radius + 1.5, 0.0, center_y, 0.1, shadow);
+            pen.circle(radius, 0.0, center_y, 0.11, housing);
+
+            // 迷宫腔、防护网和报警灯。
+            pen.circle(radius * 0.62, 0.0, center_y, 0.115, recess);
+            pen.ring(radius * 0.52, radius * 0.62, 0.0, center_y, 0.12, shade);
+            for index in 0..4 {
+                pen.rot(
+                    radius * 1.04,
+                    0.9,
+                    0.0,
+                    center_y,
+                    0.13,
+                    line,
+                    index as f32 * quarter,
+                );
+            }
+            pen.circle(radius * 0.16, 0.0, center_y, 0.14, steel);
+            pen.led(
+                radius * 0.62,
+                center_y + radius * 0.56,
+                0.15,
+                red,
+                (radius * 0.11).clamp(1.0, 2.2),
+            );
+
+            // 下方空间足够时补上上升的烟气。
+            let free = (center_y - radius) - bottom;
+            if free > 5.0 {
+                let wisp_y = bottom + free * 0.45;
+                for (dx, dy, wisp) in [
+                    (-radius * 0.5, 0.0, radius * 0.16),
+                    (0.0, free * 0.2, radius * 0.2),
+                    (radius * 0.5, 0.0, radius * 0.14),
+                ] {
+                    pen.circle(
+                        wisp,
+                        dx,
+                        wisp_y + dy,
+                        0.09,
+                        Color::srgba(0.82, 0.9, 0.9, 0.35),
+                    );
+                }
+            }
+        }
+        EquipmentKind::ManualCallPoint => {
+            let housing = Color::srgb(0.68, 0.17, 0.16);
+            let housing_dark = Color::srgb(0.42, 0.1, 0.1);
+            let unit = art_height.min(inner_width) * 0.9;
+            let center = Vec2::new(0.0, art_center);
+            let corner = (unit * 0.12).clamp(2.0, 7.0);
+            let press_y = center.y - unit * 0.04;
+            let press = unit * 0.27;
+
+            // 壳体、面板和按压片。
+            pen.rounded(
+                unit + 4.0,
+                unit + 4.0,
+                corner + 2.0,
+                0.0,
+                center.y,
+                0.05,
+                shadow,
+            );
+            pen.rounded(unit, unit, corner, 0.0, center.y, 0.06, housing);
+            pen.rounded(
+                unit - 4.0,
+                unit - 4.0,
+                (corner - 1.0).max(0.0),
+                0.0,
+                center.y,
+                0.07,
+                housing_dark,
+            );
+            pen.ring(
+                press,
+                press + (unit * 0.07).max(1.2),
+                0.0,
+                press_y,
+                0.09,
+                face,
+            );
+            pen.circle(press, 0.0, press_y, 0.085, recess);
+            pen.circle(press * 0.45, 0.0, press_y, 0.1, housing);
+
+            // 标识条、报警灯和进线管。
+            pen.rect(unit * 0.5, 1.0, 0.0, center.y + unit * 0.3, 0.1, face);
+            pen.led(
+                unit * 0.3,
+                center.y + unit * 0.3,
+                0.11,
+                red,
+                (unit * 0.045).clamp(1.0, 2.4),
+            );
+            let conduit_h = (top - (center.y + unit * 0.5)).max(0.0);
+            if conduit_h > 1.0 {
+                pen.rect(
+                    (unit * 0.1).max(2.0),
+                    conduit_h,
+                    -unit * 0.25,
+                    center.y + unit * 0.5 + conduit_h * 0.5,
+                    0.055,
+                    steel,
+                );
+            }
+        }
+        EquipmentKind::FireHydrant => {
+            let housing = Color::srgb(0.62, 0.15, 0.14);
+            let housing_dark = Color::srgb(0.36, 0.09, 0.09);
+            let hose = Color::srgb(0.86, 0.32, 0.26);
+            let cab_w = (inner_width * 0.74).min(art_height * 0.62);
+            let cab_h = art_height * 0.92;
+            let cab_y = bottom + cab_h * 0.5;
+            let top_y = cab_y + cab_h * 0.5;
+            let reel_r = (cab_w * 0.3).min(cab_h * 0.2).max(4.0);
+            let reel_y = cab_y + cab_h * 0.14;
+            let plate_y = cab_y - cab_h * 0.24;
+
+            // 箱体与门框。
+            pen.rect(cab_w + 8.0, 3.0, 0.0, bottom + 1.5, 0.06, shadow);
+            pen.rounded(cab_w, cab_h, 4.0, 0.0, cab_y, 0.07, housing);
+            pen.rounded(
+                cab_w - 4.0,
+                cab_h - 4.0,
+                3.0,
+                0.0,
+                cab_y,
+                0.08,
+                housing_dark,
+            );
+
+            // 水带盘。
+            pen.circle(reel_r + 3.0, 0.0, reel_y, 0.09, recess);
+            pen.ring(reel_r * 0.45, reel_r, 0.0, reel_y, 0.1, hose);
+            pen.circle(reel_r * 0.3, 0.0, reel_y, 0.11, steel);
+            for index in 0..6 {
+                let angle = index as f32 / 6.0 * tau;
+                pen.circle(
+                    0.9,
+                    reel_r * 0.72 * angle.cos(),
+                    reel_y + reel_r * 0.72 * angle.sin(),
+                    0.105,
+                    housing_dark,
+                );
+            }
+
+            // 铭牌、门把手和铰链。
+            pen.rect(
+                cab_w * 0.46,
+                cab_h * 0.12,
+                -cab_w * 0.08,
+                plate_y,
+                0.1,
+                face,
+            );
+            pen.rect(
+                cab_w * 0.3,
+                1.0,
+                -cab_w * 0.08,
+                plate_y + cab_h * 0.02,
+                0.11,
+                housing_dark,
+            );
+            pen.rect(
+                cab_w * 0.2,
+                1.0,
+                -cab_w * 0.13,
+                plate_y - cab_h * 0.025,
+                0.11,
+                housing_dark,
+            );
+            pen.rect(3.0, cab_h * 0.14, cab_w * 0.32, plate_y, 0.11, steel);
+            for dy in [-0.36, 0.0, 0.36] {
+                pen.circle(1.3, -cab_w * 0.5 + 2.0, cab_y + dy * cab_h, 0.12, steel);
+            }
+
+            // 顶部出水接口与警铃。
+            let head = top - top_y;
+            if head > 3.0 {
+                pen.rect(
+                    cab_w * 0.2,
+                    head,
+                    -cab_w * 0.22,
+                    top_y + head * 0.5,
+                    0.065,
+                    steel,
+                );
+                pen.rect(cab_w * 0.26, 2.0, -cab_w * 0.22, top - 1.0, 0.07, steel);
+                pen.circle(
+                    (cab_w * 0.1).clamp(2.0, 6.0),
+                    cab_w * 0.22,
+                    top_y + head * 0.5,
+                    0.07,
+                    red,
+                );
+            }
+        }
+        EquipmentKind::Turnstile => {
+            let glass = Color::srgba(0.3, 0.74, 0.95, 0.5);
+            let cab_w = (inner_width * 0.26).clamp(8.0, 60.0);
+            let cab_h = art_height * 0.78;
+            let cab_y = bottom + cab_h * 0.5;
+            let lane = (inner_width - cab_w * 2.0).max(4.0);
+            let flap_w = (lane * 0.46).max(2.0);
+            let flap_y = cab_y - cab_h * 0.04;
+
+            // 地面线、两侧机箱、读卡窗、通行灯和扇门。
+            pen.rect(inner_width, 1.2, 0.0, bottom + 0.6, 0.06, line);
+            for sign in [-1.0_f32, 1.0] {
+                let x = sign * (inner_width * 0.5 - cab_w * 0.5);
+                pen.rounded(cab_w + 3.0, cab_h + 3.0, 3.0, x, cab_y - 1.0, 0.065, shadow);
+                pen.rounded(cab_w, cab_h, 3.0, x, cab_y, 0.07, panel);
+                pen.rounded(cab_w - 3.0, cab_h - 3.0, 2.0, x, cab_y, 0.075, recess);
+                pen.rect(cab_w + 2.0, 3.0, x, cab_y + cab_h * 0.5 + 1.0, 0.09, steel);
+                pen.rect(cab_w * 0.6, cab_h * 0.16, x, cab_y + cab_h * 0.3, 0.1, blue);
+                pen.led(
+                    x,
+                    cab_y + cab_h * 0.02,
+                    0.11,
+                    green,
+                    (cab_w * 0.1).clamp(1.0, 2.6),
+                );
+                pen.rect(cab_w * 0.5, 1.2, x, cab_y - cab_h * 0.28, 0.1, line);
+                pen.rect(
+                    flap_w,
+                    cab_h * 0.46,
+                    sign * (lane * 0.5 - flap_w * 0.5 + 0.5),
+                    flap_y,
+                    0.085,
+                    glass,
+                );
+                pen.rect(
+                    1.2,
+                    cab_h * 0.46,
+                    sign * (lane * 0.5 - flap_w + 0.6),
+                    flap_y,
+                    0.09,
+                    accent,
+                );
+            }
+
+            // 顶部空间足够时补上通行方向箭头。
+            let head = top - (cab_y + cab_h * 0.5 + 3.0);
+            if head > 6.0 {
+                pen.chevron(
+                    0.0,
+                    top - head * 0.5,
+                    0.12,
+                    (head * 0.6).clamp(5.0, 10.0),
+                    green,
                 );
             }
         }

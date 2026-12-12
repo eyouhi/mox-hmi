@@ -33,6 +33,7 @@ pub use simulation::{SIMULATION_TICK_MS, SINE_PERIOD_MS, TagSimulation};
 pub use station::{
     FIRST_STATION_PAGE_ID, STATION_PAGE_COUNT, STATION_PAGE_IDS, station_2d_page_id,
     station_3d_page_id, station_3d_screens, station_demo, station_screen_pairs, station_screens,
+    station_tags,
 };
 pub use tags::*;
 pub use validation::{

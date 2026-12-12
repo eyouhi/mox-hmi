@@ -10,7 +10,7 @@ impl Harness {
             .sandbox(false)
             .enable_gpu(true)
             .window_size(Some((1440, 900)))
-            .idle_browser_timeout(Duration::from_secs(60))
+            .idle_browser_timeout(IDLE_BROWSER_TIMEOUT)
             .args(args)
             .build()
             .map_err(|error| format!("无法创建 Chrome 启动参数: {error}"))?;
@@ -277,6 +277,18 @@ impl Harness {
         ))?;
         ensure!(clicked, "找不到按钮: {label}");
         Ok(())
+    }
+
+    pub(super) fn center_of(&self, testid: &str) -> Result<(f64, f64), String> {
+        let value = self.eval(&format!(
+            "(() => {{ const el = {}; if (!el) return null; const r = el.getBoundingClientRect(); return {{ x: r.x + r.width / 2, y: r.y + r.height / 2 }}; }})()",
+            testid_expr(testid)
+        ))?;
+        ensure!(!value.is_null(), "找不到元素: {testid}");
+        Ok((
+            value["x"].as_f64().unwrap_or(0.0),
+            value["y"].as_f64().unwrap_or(0.0),
+        ))
     }
 
     pub(super) fn focus(&self, testid: &str) -> Result<(), String> {

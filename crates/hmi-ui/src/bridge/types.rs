@@ -178,6 +178,22 @@ pub const PALETTE_2D: &[PaletteEntry] = &[
         kind: "control-cabinet",
         label: "控制柜",
     },
+    PaletteEntry {
+        kind: "smoke-detector",
+        label: "烟感探测器",
+    },
+    PaletteEntry {
+        kind: "manual-call-point",
+        label: "手动报警按钮",
+    },
+    PaletteEntry {
+        kind: "fire-hydrant",
+        label: "消火栓",
+    },
+    PaletteEntry {
+        kind: "turnstile",
+        label: "闸机",
+    },
 ];
 
 pub const PALETTE_3D: &[PaletteEntry] = &[
@@ -220,6 +236,22 @@ pub const PALETTE_3D: &[PaletteEntry] = &[
     PaletteEntry {
         kind: "control-cabinet",
         label: "控制柜",
+    },
+    PaletteEntry {
+        kind: "smoke-detector",
+        label: "烟感探测器",
+    },
+    PaletteEntry {
+        kind: "manual-call-point",
+        label: "手动报警按钮",
+    },
+    PaletteEntry {
+        kind: "fire-hydrant",
+        label: "消火栓",
+    },
+    PaletteEntry {
+        kind: "turnstile",
+        label: "闸机",
     },
 ];
 

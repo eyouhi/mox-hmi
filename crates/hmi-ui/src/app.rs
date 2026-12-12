@@ -2,6 +2,7 @@ use crate::bridge::{self, EngineStatus, NoticeLevel, WorkspaceMode};
 use crate::ui::{
     ai_control::AiControlPanel,
     axis_gizmo::AxisGizmo3D,
+    common::{Chevron, chevron_icon},
     controller_tuning::ControllerTuningHud,
     device_details::DeviceDetails,
     gamepad_menu::GamepadMenuHud,
@@ -165,8 +166,17 @@ pub fn App() -> Element {
     });
 
     let run_mode = mode == WorkspaceMode::Run;
+    let left_collapsed = bridge::left_panel_collapsed();
+    let right_collapsed = bridge::right_panel_collapsed();
+    let focus_mode = left_collapsed && right_collapsed;
     let shell_class = if run_mode {
         "mox-shell is-run"
+    } else if focus_mode {
+        "mox-shell is-focus"
+    } else if left_collapsed {
+        "mox-shell is-left-collapsed"
+    } else if right_collapsed {
+        "mox-shell is-right-collapsed"
     } else {
         "mox-shell"
     };
@@ -230,9 +240,25 @@ pub fn App() -> Element {
                 }
             }
 
-            div { class: if run_mode { "left-slot is-empty" } else { "left-slot" },
+            div { class: if run_mode || is_three_d { "tools-slot is-empty" } else { "tools-slot" },
+                if !run_mode && !is_three_d {
+                    StationComposer {}
+                }
+            }
+
+            div { class: if run_mode { "left-slot is-empty" } else if left_collapsed { "left-slot is-rail" } else { "left-slot" },
                 if !run_mode {
-                    LeftPanel { key: "{active_screen_id}" }
+                    if left_collapsed {
+                        PanelRail {
+                            test_id: "left-panel-expand",
+                            label: "展开工程结构",
+                            title: "展开工程结构 ⌘B",
+                            direction: Chevron::Right,
+                            on_toggle: move |_| bridge::set_left_panel_collapsed(false),
+                        }
+                    } else {
+                        LeftPanel { key: "{active_screen_id}" }
+                    }
                 }
             }
 
@@ -243,9 +269,6 @@ pub fn App() -> Element {
                 aria_label: "主画布",
                 div { class: "canvas-stage", "data-testid": "canvas-stage",
                     {canvas_element(screen_loading() || engine_starting)}
-                    if !run_mode && !is_three_d {
-                        StationComposer {}
-                    }
                     p { id: "canvas-help", class: "sr-only",
                         if cfg!(target_arch = "wasm32") {
                             "画布内容由 WebGPU 渲染。点击或 Shift 点击多选；2D 空白处拖动平移、Option 加拖动框选，3D 空白处拖动旋转视角、Option 加拖动框选；⌘A 全选，⌘C/⌘V/⌘X 复制、粘贴、剪切，⌘D 原地复制，Delete 删除，⌘Z 撤销。2D 方向键轻推，Q/E 旋转，F 聚焦；3D 方向键轻推，Q/E 调整高度，Option 加方向键旋转视角，WASD 平移观察中心，Shift 加速。DualSense 左摇杆移动，右摇杆观察，Options 打开菜单，Create 打开指引。"
@@ -277,14 +300,32 @@ pub fn App() -> Element {
                             AxisGizmo3D {}
                         }
                         div { class: "canvas-hint-bar", "data-testid": "canvas-hints",
-                            span { class: "canvas-hint-copy", "{edit_hint}" }
                             BestViewButton {}
                             button {
                                 class: "canvas-guide-button",
-                                "data-testid": "canvas-guide-button",
-                                title: "打开操作指引 F1",
-                                onclick: move |_| bridge::set_guide_open(true),
-                                "操作指引 · F1"
+                                "data-testid": "focus-mode-button",
+                                title: "专注模式：收起两侧面板 ⌘\\",
+                                aria_label: "专注模式",
+                                aria_pressed: if focus_mode { "true" } else { "false" },
+                                onclick: move |_| bridge::toggle_focus_mode(),
+                                "专注模式"
+                            }
+                            div { class: "canvas-hint-help",
+                                span {
+                                    class: "canvas-hint-copy",
+                                    "data-testid": "canvas-hint-copy",
+                                    aria_hidden: "true",
+                                    "{edit_hint}"
+                                }
+                                button {
+                                    class: "canvas-guide-button is-round",
+                                    "data-testid": "canvas-guide-button",
+                                    title: "操作提示 · 打开操作指引 F1",
+                                    aria_label: "操作提示与指引",
+                                    aria_keyshortcuts: "F1",
+                                    onclick: move |_| bridge::set_guide_open(true),
+                                    "?"
+                                }
                             }
                         }
                     } else {
@@ -313,43 +354,52 @@ pub fn App() -> Element {
                             }
                         }
                     }
+                if let Some(notice) = notice {
+                    div {
+                        class: "notice",
+                        "data-testid": "notice",
+                        "data-level": notice.level.as_str(),
+                        role: if notice.level == NoticeLevel::Error { "alert" } else { "status" },
+                        aria_live: if notice.level == NoticeLevel::Error { "assertive" } else { "polite" },
+                        aria_atomic: "true",
+                        div { class: "notice-mark", aria_hidden: "true" }
+                        span { class: "notice-copy", "{notice.message}" }
+                        button {
+                            class: "notice-close",
+                            aria_label: "关闭提示",
+                            onclick: move |_| {
+                                bridge::clear_notice();
+                                #[cfg(target_arch = "wasm32")]
+                                let _ = dioxus::document::eval(
+                                    r#"document.querySelector('[data-testid="app-shell"]')?.focus()"#,
+                                );
+                            },
+                            "×"
+                        }
+                    }
+                }
                 }
             }
 
-            div { class: if run_mode { "right-slot is-empty" } else { "right-slot" },
+            div { class: if run_mode { "right-slot is-empty" } else if right_collapsed { "right-slot is-rail" } else { "right-slot" },
                 if !run_mode {
-                    Inspector { key: "{active_screen_id}" }
+                    if right_collapsed {
+                        PanelRail {
+                            test_id: "right-panel-expand",
+                            label: "展开属性检查器",
+                            title: "展开属性检查器 ⌘I",
+                            direction: Chevron::Left,
+                            on_toggle: move |_| bridge::set_right_panel_collapsed(false),
+                        }
+                    } else {
+                        Inspector { key: "{active_screen_id}" }
+                    }
                 }
             }
 
             div { class: if run_mode { "footer-slot is-empty" } else { "footer-slot" },
                 if !run_mode {
                     StatusBar {}
-                }
-            }
-
-            if let Some(notice) = notice {
-                div {
-                    class: "notice",
-                    "data-testid": "notice",
-                    "data-level": notice.level.as_str(),
-                    role: if notice.level == NoticeLevel::Error { "alert" } else { "status" },
-                    aria_live: if notice.level == NoticeLevel::Error { "assertive" } else { "polite" },
-                    aria_atomic: "true",
-                    div { class: "notice-mark", aria_hidden: "true" }
-                    span { class: "notice-copy", "{notice.message}" }
-                    button {
-                        class: "notice-close",
-                        aria_label: "关闭提示",
-                        onclick: move |_| {
-                            bridge::clear_notice();
-                            #[cfg(target_arch = "wasm32")]
-                            let _ = dioxus::document::eval(
-                                r#"document.querySelector('[data-testid="app-shell"]')?.focus()"#,
-                            );
-                        },
-                        "×"
-                    }
                 }
             }
 
@@ -400,6 +450,29 @@ fn BestViewButton() -> Element {
                 crate::ui::common::focus_canvas();
             },
             "最佳视角"
+        }
+    }
+}
+
+/// 面板收起后留在画布边缘的导轨按钮，点击即可重新展开。
+#[component]
+fn PanelRail(
+    test_id: &'static str,
+    label: &'static str,
+    title: &'static str,
+    direction: Chevron,
+    on_toggle: EventHandler<()>,
+) -> Element {
+    rsx! {
+        button {
+            class: "panel-rail-toggle",
+            "data-testid": "{test_id}",
+            title: "{title}",
+            aria_label: "{label}",
+            aria_expanded: "false",
+            onclick: move |_| on_toggle.call(()),
+            {chevron_icon(direction)}
+            span { class: "panel-rail-label", "{label}" }
         }
     }
 }

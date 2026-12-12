@@ -43,6 +43,7 @@ enum TuningField {
     DuctLength,
     DuctDiameter,
     ValveSize,
+    SensorSize,
 }
 
 #[derive(Debug, Clone)]
@@ -403,7 +404,8 @@ fn apply_2d(node: &mut UiNode, field: TuningField, delta: f32) {
         | TuningField::ModelSize(_)
         | TuningField::DuctLength
         | TuningField::DuctDiameter
-        | TuningField::ValveSize => {}
+        | TuningField::ValveSize
+        | TuningField::SensorSize => {}
     }
 }
 
@@ -446,7 +448,9 @@ fn tuning_params_3d(node: &DeviceNode) -> Vec<TuningParam> {
         | DeviceModel::Chiller { size, .. }
         | DeviceModel::CoolingTower { size, .. }
         | DeviceModel::HeatExchanger { size, .. }
-        | DeviceModel::ControlCabinet { size, .. } => {
+        | DeviceModel::ControlCabinet { size, .. }
+        | DeviceModel::FireHydrant { size, .. }
+        | DeviceModel::Turnstile { size, .. } => {
             for (axis, label) in ["宽", "高", "深"].into_iter().enumerate() {
                 params.push(TuningParam {
                     field: TuningField::ModelSize(axis),
@@ -481,6 +485,18 @@ fn tuning_params_3d(node: &DeviceNode) -> Vec<TuningParam> {
             step: 0.1,
             value: *size,
         }),
+        DeviceModel::SmokeDetector { size, .. } => params.push(TuningParam {
+            field: TuningField::SensorSize,
+            label: "探头直径",
+            step: 0.05,
+            value: *size,
+        }),
+        DeviceModel::ManualCallPoint { size, .. } => params.push(TuningParam {
+            field: TuningField::SensorSize,
+            label: "外形边长",
+            step: 0.05,
+            value: *size,
+        }),
         DeviceModel::Glb { .. } => {}
     }
     params
@@ -504,7 +520,9 @@ fn apply_3d(node: &mut DeviceNode, field: TuningField, delta: f32) {
             | DeviceModel::Chiller { size, .. }
             | DeviceModel::CoolingTower { size, .. }
             | DeviceModel::HeatExchanger { size, .. }
-            | DeviceModel::ControlCabinet { size, .. } => {
+            | DeviceModel::ControlCabinet { size, .. }
+            | DeviceModel::FireHydrant { size, .. }
+            | DeviceModel::Turnstile { size, .. } => {
                 size[axis] = round3((size[axis] + delta).max(0.01));
             }
             _ => {}
@@ -526,6 +544,12 @@ fn apply_3d(node: &mut DeviceNode, field: TuningField, delta: f32) {
                 *size = round3((*size + delta).max(0.01));
             }
         }
+        TuningField::SensorSize => match &mut node.model {
+            DeviceModel::SmokeDetector { size, .. } | DeviceModel::ManualCallPoint { size, .. } => {
+                *size = round3((*size + delta).max(0.01));
+            }
+            _ => {}
+        },
         TuningField::RectX
         | TuningField::RectY
         | TuningField::RectWidth

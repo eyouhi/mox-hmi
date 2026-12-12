@@ -301,7 +301,9 @@ fn validate_device_model(errors: &mut Vec<ValidationIssue>, path: &str, model: &
         | DeviceModel::Chiller { size, color }
         | DeviceModel::CoolingTower { size, color }
         | DeviceModel::HeatExchanger { size, color }
-        | DeviceModel::ControlCabinet { size, color } => {
+        | DeviceModel::ControlCabinet { size, color }
+        | DeviceModel::FireHydrant { size, color }
+        | DeviceModel::Turnstile { size, color } => {
             positive_vec(errors, path, *size);
             check_color(errors, path, color);
         }
@@ -319,7 +321,9 @@ fn validate_device_model(errors: &mut Vec<ValidationIssue>, path: &str, model: &
             positive(errors, &format!("{path}.diameter"), *diameter);
             check_color(errors, path, color);
         }
-        DeviceModel::Valve { size, color } => {
+        DeviceModel::Valve { size, color }
+        | DeviceModel::SmokeDetector { size, color }
+        | DeviceModel::ManualCallPoint { size, color } => {
             positive(errors, &format!("{path}.size"), *size);
             check_color(errors, path, color);
         }

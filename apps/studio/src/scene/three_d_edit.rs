@@ -847,7 +847,9 @@ fn device_local_bounds(model: &DeviceModel) -> (Vec3, Vec3) {
         | DeviceModel::Chiller { size, .. }
         | DeviceModel::CoolingTower { size, .. }
         | DeviceModel::HeatExchanger { size, .. }
-        | DeviceModel::ControlCabinet { size, .. } => (Vec3::ZERO, Vec3::from_array(*size) * 0.5),
+        | DeviceModel::ControlCabinet { size, .. }
+        | DeviceModel::FireHydrant { size, .. }
+        | DeviceModel::Turnstile { size, .. } => (Vec3::ZERO, Vec3::from_array(*size) * 0.5),
         DeviceModel::Duct {
             length, diameter, ..
         }
@@ -861,6 +863,9 @@ fn device_local_bounds(model: &DeviceModel) -> (Vec3, Vec3) {
             Vec3::new(0.0, *size * 0.65, 0.0),
             Vec3::new(*size * 0.5, *size * 0.75, *size * 0.5),
         ),
+        DeviceModel::SmokeDetector { size, .. } | DeviceModel::ManualCallPoint { size, .. } => {
+            (Vec3::ZERO, Vec3::splat(*size * 0.5))
+        }
         DeviceModel::Glb { .. } => (Vec3::new(0.0, 1.0, 0.0), Vec3::splat(1.5)),
     }
 }

@@ -13,6 +13,9 @@ use bevy::window::PrimaryWindow;
 use bevy::world_serialization::prelude::{WorldAsset, WorldAssetRoot};
 use equipment::{spawn_chiller, spawn_control_cabinet, spawn_cooling_tower, spawn_heat_exchanger};
 use fan::spawn_fan;
+use fire_afc::{
+    spawn_fire_hydrant, spawn_manual_call_point, spawn_smoke_detector, spawn_turnstile,
+};
 use glb::spawn_glb;
 use hmi_core::{DeviceModel, DeviceNode, HexColor, Screen};
 use piping::{spawn_duct_3d, spawn_pipe_3d, spawn_valve};
@@ -100,6 +103,7 @@ pub fn spawn_three_d_screen(
 mod ahu;
 mod equipment;
 mod fan;
+mod fire_afc;
 mod glb;
 mod kit;
 mod piping;
@@ -261,6 +265,18 @@ pub(crate) fn spawn_device(
             DeviceModel::ControlCabinet { size, color } => {
                 spawn_control_cabinet(parent, meshes, materials, node, *size, color, &mut visual)
             }
+            DeviceModel::SmokeDetector { size, color } => {
+                spawn_smoke_detector(parent, meshes, materials, node, *size, color, &mut visual)
+            }
+            DeviceModel::ManualCallPoint { size, color } => {
+                spawn_manual_call_point(parent, meshes, materials, node, *size, color, &mut visual)
+            }
+            DeviceModel::FireHydrant { size, color } => {
+                spawn_fire_hydrant(parent, meshes, materials, node, *size, color, &mut visual)
+            }
+            DeviceModel::Turnstile { size, color } => {
+                spawn_turnstile(parent, meshes, materials, node, *size, color, &mut visual)
+            }
             DeviceModel::Glb { path } => {
                 spawn_glb(parent, meshes, materials, asset_server, node, path)
             }
@@ -298,9 +314,13 @@ fn label_height(model: &DeviceModel) -> f32 {
         | DeviceModel::Chiller { size, .. }
         | DeviceModel::CoolingTower { size, .. }
         | DeviceModel::HeatExchanger { size, .. }
-        | DeviceModel::ControlCabinet { size, .. } => size[1],
+        | DeviceModel::ControlCabinet { size, .. }
+        | DeviceModel::FireHydrant { size, .. }
+        | DeviceModel::Turnstile { size, .. } => size[1],
         DeviceModel::Duct { diameter, .. } | DeviceModel::Pipe { diameter, .. } => *diameter,
-        DeviceModel::Valve { size, .. } => *size,
+        DeviceModel::Valve { size, .. }
+        | DeviceModel::SmokeDetector { size, .. }
+        | DeviceModel::ManualCallPoint { size, .. } => *size,
         DeviceModel::Glb { .. } => 2.0,
     }
 }

@@ -30,6 +30,10 @@ fn add_2d_palette_node(
         "cooling-tower" => (170.0, 210.0, "冷却塔"),
         "heat-exchanger" => (220.0, 140.0, "板式换热器"),
         "control-cabinet" => (120.0, 190.0, "控制柜"),
+        "smoke-detector" => (96.0, 80.0, "烟感探测器"),
+        "manual-call-point" => (88.0, 88.0, "手动报警按钮"),
+        "fire-hydrant" => (100.0, 130.0, "消火栓"),
+        "turnstile" => (150.0, 96.0, "闸机"),
         _ => (180.0, 120.0, "新设备"),
     };
     let placement = next_2d_placement(nodes, view_center_2d(), width, height);
@@ -107,6 +111,22 @@ fn add_2d_palette_node(
         "control-cabinet" => Widget2D::EquipmentSymbol {
             equipment: EquipmentKind::ControlCabinet,
             label: "CP-01".to_string(),
+        },
+        "smoke-detector" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::SmokeDetector,
+            label: "SD-01".to_string(),
+        },
+        "manual-call-point" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::ManualCallPoint,
+            label: "MCP-01".to_string(),
+        },
+        "fire-hydrant" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::FireHydrant,
+            label: "FH-01".to_string(),
+        },
+        "turnstile" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::Turnstile,
+            label: "AGM-01".to_string(),
         },
         _ => Widget2D::EquipmentSymbol {
             equipment: EquipmentKind::Fan,
@@ -214,6 +234,38 @@ fn add_3d_palette_node(
             DeviceModel::ControlCabinet {
                 size: [1.4, 2.0, 0.9],
                 color: HexColor("#2b4a54".to_string()),
+            },
+        ),
+        "smoke-detector" => (
+            "烟感-新增",
+            3.0,
+            DeviceModel::SmokeDetector {
+                size: 0.34,
+                color: HexColor("#c8d2d4".to_string()),
+            },
+        ),
+        "manual-call-point" => (
+            "手报-新增",
+            1.4,
+            DeviceModel::ManualCallPoint {
+                size: 0.28,
+                color: HexColor("#b8322c".to_string()),
+            },
+        ),
+        "fire-hydrant" => (
+            "消火栓-新增",
+            0.8,
+            DeviceModel::FireHydrant {
+                size: [0.8, 1.6, 0.26],
+                color: HexColor("#a8322c".to_string()),
+            },
+        ),
+        "turnstile" => (
+            "闸机-新增",
+            0.5,
+            DeviceModel::Turnstile {
+                size: [1.6, 1.0, 1.0],
+                color: HexColor("#3b5a63".to_string()),
             },
         ),
         _ => (
@@ -351,14 +403,18 @@ pub(super) fn device_footprint_radius(model: &DeviceModel, scale: [f32; 3]) -> f
         | DeviceModel::Chiller { size, .. }
         | DeviceModel::CoolingTower { size, .. }
         | DeviceModel::HeatExchanger { size, .. }
-        | DeviceModel::ControlCabinet { size, .. } => (size[0].abs() * sx, size[2].abs() * sz),
+        | DeviceModel::ControlCabinet { size, .. }
+        | DeviceModel::FireHydrant { size, .. }
+        | DeviceModel::Turnstile { size, .. } => (size[0].abs() * sx, size[2].abs() * sz),
         DeviceModel::Duct {
             length, diameter, ..
         }
         | DeviceModel::Pipe {
             length, diameter, ..
         } => (length.abs() * sx, diameter.abs() * sy.max(sz)),
-        DeviceModel::Valve { size, .. } => (size.abs() * sx, size.abs() * sz),
+        DeviceModel::Valve { size, .. }
+        | DeviceModel::SmokeDetector { size, .. }
+        | DeviceModel::ManualCallPoint { size, .. } => (size.abs() * sx, size.abs() * sz),
         DeviceModel::Glb { .. } => (2.4 * sx, 2.4 * sz),
     };
     0.5 * (width * width + depth * depth).sqrt().max(0.15)

@@ -203,7 +203,9 @@ fn next_value(entry: &mut SimEntry, clock_ms: u64) -> TagValue {
                     .rng
                     .wrapping_mul(6_364_136_223_846_793_005)
                     .wrapping_add(1);
-                let unit = ((entry.rng >> 33) as f32 / u32::MAX as f32) * 2.0 - 1.0;
+                // 取高 32 位归一化到 0..=1，再映射到 -1..=1；
+                // 若只取 31 位，比值最大 0.5，步长恒为非正，数值会一路降到下限。
+                let unit = ((entry.rng >> 32) as f32 / u32::MAX as f32) * 2.0 - 1.0;
                 let next = (current + unit * (max - min) * 0.015).clamp(min, max);
                 TagValue::Number(if next.is_finite() { next } else { *current })
             }

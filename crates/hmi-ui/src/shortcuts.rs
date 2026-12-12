@@ -54,6 +54,27 @@ pub fn handle_editor_shortcut(key: EditorKey, command: bool, shift: bool) -> boo
     if bridge::WORKSPACE_MODE() == WorkspaceMode::Run {
         return false;
     }
+    // 面板折叠不依赖画布焦点，但在输入框里打字时不应触发。
+    if command && !bridge::text_entry_focused() {
+        match character.as_deref() {
+            Some("b") if !shift => {
+                bridge::suppress_scene_shortcuts_for(250.0);
+                bridge::toggle_left_panel();
+                return true;
+            }
+            Some("i") if !shift => {
+                bridge::suppress_scene_shortcuts_for(250.0);
+                bridge::toggle_right_panel();
+                return true;
+            }
+            Some("\\") => {
+                bridge::suppress_scene_shortcuts_for(250.0);
+                bridge::toggle_focus_mode();
+                return true;
+            }
+            _ => {}
+        }
+    }
     if command && character.as_deref() == Some("s") {
         bridge::suppress_scene_shortcuts_for(250.0);
         let _ = bridge::persist_now();

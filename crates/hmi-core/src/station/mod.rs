@@ -1,10 +1,10 @@
 use crate::{
     BackdropStyle, BarDirection, Binding, BindingMapping, BindingTarget, ButtonAction, DeviceModel,
-    DeviceNode, EquipmentKind, HexColor, ProjectDocument, Rect, Screen, TagValueType, TextAlign,
-    UiNode, Widget2D,
+    DeviceNode, EquipmentKind, HexColor, ProjectDocument, Rect, Screen, SimulatorKind,
+    TagDefinition, TagValue, TagValueType, TextAlign, UiNode, Widget2D,
 };
 
-pub const STATION_PAGE_COUNT: usize = 18;
+pub const STATION_PAGE_COUNT: usize = 21;
 pub const FIRST_STATION_PAGE_ID: &str = "screen.station.hvac_major";
 const STATION_3D_ID_SUFFIX: &str = ".3d";
 
@@ -27,6 +27,9 @@ pub const STATION_PAGE_IDS: [&str; STATION_PAGE_COUNT] = [
     "screen.station.electric_fire",
     "screen.station.cross_passage",
     "screen.station.communication",
+    "screen.station.fas",
+    "screen.station.ibp",
+    "screen.station.afc",
 ];
 
 const BG: &str = "#06131e";
@@ -75,6 +78,10 @@ enum SceneKind {
     CoolingTower,
     HeatExchanger,
     ControlCabinet,
+    SmokeDetector,
+    ManualCallPoint,
+    FireHydrant,
+    Turnstile,
 }
 
 #[derive(Clone, Copy)]
@@ -109,12 +116,14 @@ const fn scene(
 mod builder;
 mod pages_hvac;
 mod pages_power;
+mod pages_safety;
 mod pages_station;
 mod specs;
 
 use builder::*;
 use pages_hvac::*;
 use pages_power::*;
+use pages_safety::*;
 use pages_station::*;
 use specs::*;
 
@@ -153,8 +162,152 @@ pub fn station_2d_page_id(screen_id: &str) -> Option<&str> {
     STATION_PAGE_IDS.contains(&page_id).then_some(page_id)
 }
 
+/// 站级画面集自带的点位：火灾自动报警、IBP 后备盘和 AFC 售检票。
+///
+/// 页面模板按这些 ID 绑定；工程里缺少某个点位时对应绑定留空，不会报错。
+pub fn station_tags() -> Vec<TagDefinition> {
+    #[allow(clippy::too_many_arguments)]
+    fn tag(
+        id: &str,
+        name: &str,
+        value_type: TagValueType,
+        unit: &str,
+        min: Option<f32>,
+        max: Option<f32>,
+        precision: u8,
+        initial: TagValue,
+        writable: bool,
+        simulator: SimulatorKind,
+    ) -> TagDefinition {
+        TagDefinition {
+            id: id.into(),
+            name: name.into(),
+            value_type,
+            unit: unit.into(),
+            min,
+            max,
+            precision,
+            initial,
+            writable,
+            simulator,
+        }
+    }
+
+    fn flag(id: &str, name: &str, initial: bool, writable: bool) -> TagDefinition {
+        tag(
+            id,
+            name,
+            TagValueType::Bool,
+            "",
+            None,
+            None,
+            0,
+            TagValue::Bool(initial),
+            writable,
+            if writable {
+                SimulatorKind::Manual
+            } else {
+                SimulatorKind::Constant
+            },
+        )
+    }
+
+    vec![
+        // 火灾自动报警。
+        flag("fas.fire_alarm", "火警", false, false),
+        flag("fas.detector.hall", "站厅烟感报警", false, false),
+        flag("fas.detector.platform", "站台烟感报警", false, false),
+        flag("fas.mcp.hall", "站厅手报报警", false, false),
+        flag("fas.mcp.platform", "站台手报报警", false, false),
+        tag(
+            "fas.hydrant.pressure",
+            "消火栓压力",
+            TagValueType::Number,
+            "MPa",
+            Some(0.0),
+            Some(1.0),
+            2,
+            TagValue::Number(0.32),
+            false,
+            SimulatorKind::Sine,
+        ),
+        flag("fas.pump.run", "消防泵运行", false, true),
+        flag("fas.linkage.active", "消防联动投入", false, false),
+        // IBP 综合后备盘：按钮命令点，运行态可写。
+        flag("ibp.emergency_stop", "紧急停车", false, true),
+        flag("ibp.train_hold", "扣车", false, true),
+        flag("ibp.power_cut", "接触网断电", false, true),
+        flag("ibp.tunnel_vent", "隧道通风", false, true),
+        flag("ibp.smoke_exhaust", "车站排烟", false, true),
+        flag("ibp.psd_open", "屏蔽门开启", false, true),
+        flag("ibp.gate_release", "闸机释放", false, true),
+        flag("ibp.pa_start", "应急广播", false, true),
+        flag("ibp.lighting_force", "照明强启", false, true),
+        flag("ibp.lift_down", "电梯迫降", false, true),
+        flag("ibp.shutter_down", "卷帘降落", false, true),
+        flag("ibp.fire_linkage", "消防联动", false, true),
+        tag(
+            "ibp.power.capacity",
+            "后备电源容量",
+            TagValueType::Number,
+            "%",
+            Some(0.0),
+            Some(100.0),
+            0,
+            TagValue::Number(96.0),
+            false,
+            SimulatorKind::Constant,
+        ),
+        // AFC 自动售检票。
+        flag("afc.gate.in.open", "进站闸机开放", true, true),
+        flag("afc.gate.out.open", "出站闸机开放", true, true),
+        tag(
+            "afc.flow.in",
+            "进站客流",
+            TagValueType::Number,
+            "人/min",
+            Some(0.0),
+            Some(120.0),
+            0,
+            TagValue::Number(46.0),
+            false,
+            SimulatorKind::RandomWalk,
+        ),
+        tag(
+            "afc.flow.out",
+            "出站客流",
+            TagValueType::Number,
+            "人/min",
+            Some(0.0),
+            Some(120.0),
+            0,
+            TagValue::Number(38.0),
+            false,
+            SimulatorKind::RandomWalk,
+        ),
+        tag(
+            "afc.tvm.online",
+            "TVM 在线数",
+            TagValueType::Number,
+            "台",
+            Some(0.0),
+            Some(4.0),
+            0,
+            TagValue::Number(4.0),
+            false,
+            SimulatorKind::Constant,
+        ),
+        flag("afc.sc.online", "车站计算机在线", true, false),
+    ]
+}
+
 pub fn station_demo() -> ProjectDocument {
     let mut project = crate::demo::bas_demo();
+    for tag in station_tags() {
+        if project.tag(&tag.id).is_none() {
+            project.tags.push(tag);
+        }
+    }
     let mut screens = station_screen_pairs(&project);
     screens.extend(project.screens);
     project.id = "project.station_demo".into();
@@ -291,7 +444,7 @@ fn add_page_navigation(page: &mut PageBuilder<'_>, index: usize, spec: &PageSpec
     page.panel(
         "nav",
         "专业画面索引",
-        rect(38.0, 790.0, 1524.0, 72.0),
+        rect(38.0, 786.0, 1524.0, 86.0),
         "#071a27",
         FRAME_SOFT,
         6,
@@ -299,7 +452,7 @@ fn add_page_navigation(page: &mut PageBuilder<'_>, index: usize, spec: &PageSpec
     page.text(
         "nav.position",
         "当前页面序号",
-        rect(52.0, 802.0, 104.0, 20.0),
+        rect(52.0, 796.0, 96.0, 20.0),
         &format!("画面 {:02} / {:02}", index + 1, STATION_PAGE_COUNT),
         10.0,
         spec.accent,
@@ -308,39 +461,44 @@ fn add_page_navigation(page: &mut PageBuilder<'_>, index: usize, spec: &PageSpec
     page.text(
         "nav.label",
         "专业索引标题",
-        rect(52.0, 824.0, 104.0, 18.0),
-        "18 专业直达",
+        rect(52.0, 822.0, 96.0, 18.0),
+        &format!("{STATION_PAGE_COUNT} 专业直达"),
         8.0,
         MUTED,
         TextAlign::Left,
     );
-    let button_width = 72.0;
+    // 两行排布：专业数超过一行容量时按钮仍保持可读的宽度。
     let gap = 4.0;
-    let start = 162.0;
+    let row_pitch = 38.0;
+    let start = 150.0;
+    let first_row_y = 792.0;
+    let per_row = STATION_PAGE_COUNT.div_ceil(2);
+    let button_width = ((1552.0 - start) - gap * (per_row as f32 - 1.0)) / per_row as f32;
+    let button_width = button_width.floor();
+    let slot = |target_index: usize| {
+        let row = target_index / per_row;
+        let column = target_index % per_row;
+        (
+            start + column as f32 * (button_width + gap),
+            first_row_y + row as f32 * row_pitch,
+        )
+    };
     for (target_index, target) in PAGES.iter().enumerate() {
+        let (x, y) = slot(target_index);
         page.button(
             &format!("nav.{target_index}"),
             target.short,
             ButtonAction::Navigate {
                 screen_id: target.id.into(),
             },
-            rect(
-                start + target_index as f32 * (button_width + gap),
-                808.0,
-                button_width,
-                36.0,
-            ),
+            rect(x, y, button_width, 32.0),
         );
     }
+    let (current_x, current_y) = slot(index);
     page.panel(
         "nav.current",
         "当前画面标记",
-        rect(
-            start + index as f32 * (button_width + gap),
-            846.0,
-            button_width,
-            2.0,
-        ),
+        rect(current_x, current_y + 34.0, button_width, 2.0),
         spec.accent,
         spec.accent,
         7,
@@ -372,6 +530,9 @@ fn add_page_body(
         15 => electric_fire_body(page, project),
         16 => cross_passage_body(page, project),
         17 => communication_body(page, project),
+        18 => fas_body(page, project),
+        19 => ibp_body(page, project),
+        20 => afc_body(page, project),
         _ => {}
     }
 }
@@ -383,7 +544,7 @@ mod tests {
     use std::collections::HashSet;
 
     #[test]
-    fn station_page_set_has_eighteen_navigable_disciplines() {
+    fn station_page_set_has_twenty_one_navigable_disciplines() {
         let project = bas_demo();
         let screens = station_screen_pairs(&project);
         assert_eq!(screens.len(), STATION_PAGE_COUNT * 2);
@@ -517,5 +678,89 @@ mod tests {
             }
         }
         assert!(styles.len() >= 4);
+    }
+
+    #[test]
+    fn fire_ibp_and_afc_pages_carry_their_devices_and_commands() {
+        let project = station_demo();
+        let two_d = |page_id: &str| match project.screen(page_id) {
+            Some(Screen::TwoD { nodes, .. }) => nodes,
+            _ => panic!("missing 2D page {page_id}"),
+        };
+        let three_d = |page_id: &str| match project.screen(page_id) {
+            Some(Screen::ThreeD { nodes, .. }) => nodes,
+            _ => panic!("missing 3D page {page_id}"),
+        };
+
+        let fas = two_d("screen.station.fas");
+        for kind in [
+            EquipmentKind::SmokeDetector,
+            EquipmentKind::ManualCallPoint,
+            EquipmentKind::FireHydrant,
+        ] {
+            assert!(
+                fas.iter().any(|node| matches!(
+                    &node.widget,
+                    Widget2D::EquipmentSymbol { equipment, .. } if *equipment == kind
+                )),
+                "FAS page must contain {kind:?}"
+            );
+        }
+
+        let ibp = two_d("screen.station.ibp");
+        let commands = ibp
+            .iter()
+            .filter(|node| node.id.starts_with("station.ibp.module."))
+            .filter(|node| {
+                matches!(
+                    &node.widget,
+                    Widget2D::Button {
+                        action: ButtonAction::ToggleTag { tag_id },
+                        ..
+                    } if tag_id.starts_with("ibp.")
+                )
+            })
+            .count();
+        assert_eq!(commands, 12, "IBP 盘面应有 12 个后备命令按钮");
+
+        let afc = two_d("screen.station.afc");
+        let gates = afc
+            .iter()
+            .filter(|node| {
+                matches!(
+                    &node.widget,
+                    Widget2D::EquipmentSymbol {
+                        equipment: EquipmentKind::Turnstile,
+                        ..
+                    }
+                )
+            })
+            .count();
+        assert_eq!(gates, 8, "AFC 页面应有 8 台闸机");
+
+        let fas_3d = three_d("screen.station.fas.3d");
+        assert!(
+            fas_3d
+                .iter()
+                .any(|node| matches!(node.model, DeviceModel::SmokeDetector { .. }))
+        );
+        assert!(
+            fas_3d
+                .iter()
+                .any(|node| matches!(node.model, DeviceModel::ManualCallPoint { .. }))
+        );
+        assert!(
+            fas_3d
+                .iter()
+                .any(|node| matches!(node.model, DeviceModel::FireHydrant { .. }))
+        );
+        let afc_3d = three_d("screen.station.afc.3d");
+        assert_eq!(
+            afc_3d
+                .iter()
+                .filter(|node| matches!(node.model, DeviceModel::Turnstile { .. }))
+                .count(),
+            4
+        );
     }
 }

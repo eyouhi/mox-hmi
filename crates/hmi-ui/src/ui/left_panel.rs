@@ -1,5 +1,6 @@
 use super::common::{
-    execute_command, focus_canvas, format_hmi_error, report_error, sanitize_test_id,
+    Chevron, chevron_icon, execute_command, focus_canvas, format_hmi_error, report_error,
+    sanitize_test_id,
 };
 use crate::bridge;
 use dioxus::html::geometry::PixelsVector2D;
@@ -134,6 +135,16 @@ fn ScreenTree() -> Element {
                     h2 { class: "section-title", "画面" }
                 }
                 div { class: "section-actions",
+                    button {
+                        class: "icon-button panel-collapse-button",
+                        "data-testid": "left-panel-collapse",
+                        title: "收起工程结构 ⌘B",
+                        aria_label: "收起工程结构",
+                        aria_expanded: "true",
+                        aria_keyshortcuts: "Meta+B Control+B",
+                        onclick: move |_| bridge::set_left_panel_collapsed(true),
+                        {chevron_icon(Chevron::Left)}
+                    }
                     button {
                         class: "icon-button",
                         title: "新增画面",
@@ -506,6 +517,10 @@ fn ComponentPalette() -> Element {
                     PaletteButton { test_id: "add-2d-cooling-tower", label: "冷却塔", glyph: "⌂", kind: "cooling-tower" }
                     PaletteButton { test_id: "add-2d-heat-exchanger", label: "换热器", glyph: "≋", kind: "heat-exchanger" }
                     PaletteButton { test_id: "add-2d-control-cabinet", label: "控制柜", glyph: "▤", kind: "control-cabinet" }
+                    PaletteButton { test_id: "add-2d-smoke-detector", label: "烟感", glyph: "◎", kind: "smoke-detector" }
+                    PaletteButton { test_id: "add-2d-manual-call-point", label: "手报", glyph: "▣", kind: "manual-call-point" }
+                    PaletteButton { test_id: "add-2d-fire-hydrant", label: "消火栓", glyph: "◧", kind: "fire-hydrant" }
+                    PaletteButton { test_id: "add-2d-turnstile", label: "闸机", glyph: "◫", kind: "turnstile" }
                 } else {
                     PaletteButton { test_id: "add-ahu", label: "AHU", glyph: "▣", kind: "ahu" }
                     PaletteButton { test_id: "add-fan", label: "风机", glyph: "◌", kind: "fan" }
@@ -517,6 +532,10 @@ fn ComponentPalette() -> Element {
                     PaletteButton { test_id: "add-cooling-tower", label: "冷却塔", glyph: "⌂", kind: "cooling-tower" }
                     PaletteButton { test_id: "add-heat-exchanger", label: "换热器", glyph: "≋", kind: "heat-exchanger" }
                     PaletteButton { test_id: "add-control-cabinet", label: "控制柜", glyph: "▤", kind: "control-cabinet" }
+                    PaletteButton { test_id: "add-smoke-detector", label: "烟感", glyph: "◎", kind: "smoke-detector" }
+                    PaletteButton { test_id: "add-manual-call-point", label: "手报", glyph: "▣", kind: "manual-call-point" }
+                    PaletteButton { test_id: "add-fire-hydrant", label: "消火栓", glyph: "◧", kind: "fire-hydrant" }
+                    PaletteButton { test_id: "add-turnstile", label: "闸机", glyph: "◫", kind: "turnstile" }
                 }
             }
             if gamepad_connected {

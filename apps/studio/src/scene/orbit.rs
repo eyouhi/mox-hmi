@@ -394,9 +394,13 @@ fn model_span(model: &DeviceModel) -> f32 {
         | DeviceModel::Chiller { size, .. }
         | DeviceModel::CoolingTower { size, .. }
         | DeviceModel::HeatExchanger { size, .. }
-        | DeviceModel::ControlCabinet { size, .. } => size[0].max(size[1]).max(size[2]),
+        | DeviceModel::ControlCabinet { size, .. }
+        | DeviceModel::FireHydrant { size, .. }
+        | DeviceModel::Turnstile { size, .. } => size[0].max(size[1]).max(size[2]),
         DeviceModel::Duct { length, .. } | DeviceModel::Pipe { length, .. } => *length,
-        DeviceModel::Valve { size, .. } => *size * 2.0,
+        DeviceModel::Valve { size, .. }
+        | DeviceModel::SmokeDetector { size, .. }
+        | DeviceModel::ManualCallPoint { size, .. } => *size * 2.0,
         DeviceModel::Glb { .. } => 3.0,
     }
 }

@@ -46,6 +46,10 @@ enum DeviceGlyph {
     CoolingTower,
     HeatExchanger,
     ControlCabinet,
+    SmokeDetector,
+    ManualCallPoint,
+    FireHydrant,
+    Turnstile,
     Glb,
     Panel,
     Label,
@@ -336,6 +340,10 @@ fn glyph_for_equipment(equipment: &EquipmentKind) -> DeviceGlyph {
         EquipmentKind::CoolingTower => DeviceGlyph::CoolingTower,
         EquipmentKind::HeatExchanger => DeviceGlyph::HeatExchanger,
         EquipmentKind::ControlCabinet => DeviceGlyph::ControlCabinet,
+        EquipmentKind::SmokeDetector => DeviceGlyph::SmokeDetector,
+        EquipmentKind::ManualCallPoint => DeviceGlyph::ManualCallPoint,
+        EquipmentKind::FireHydrant => DeviceGlyph::FireHydrant,
+        EquipmentKind::Turnstile => DeviceGlyph::Turnstile,
     }
 }
 
@@ -352,6 +360,10 @@ fn describe_model(model: &DeviceModel) -> (&'static str, DeviceGlyph) {
         DeviceModel::CoolingTower { .. } => ("3D 冷却塔", DeviceGlyph::CoolingTower),
         DeviceModel::HeatExchanger { .. } => ("3D 板式换热器", DeviceGlyph::HeatExchanger),
         DeviceModel::ControlCabinet { .. } => ("3D 控制柜", DeviceGlyph::ControlCabinet),
+        DeviceModel::SmokeDetector { .. } => ("3D 烟感探测器", DeviceGlyph::SmokeDetector),
+        DeviceModel::ManualCallPoint { .. } => ("3D 手动报警按钮", DeviceGlyph::ManualCallPoint),
+        DeviceModel::FireHydrant { .. } => ("3D 消火栓", DeviceGlyph::FireHydrant),
+        DeviceModel::Turnstile { .. } => ("3D 闸机", DeviceGlyph::Turnstile),
         DeviceModel::Glb { .. } => ("3D 外部模型", DeviceGlyph::Glb),
     }
 }
@@ -424,6 +436,33 @@ fn glyph_icon(glyph: DeviceGlyph) -> Element {
             circle { class: "is-fill", cx: "15.4", cy: "11", r: "0.9" }
             path { d: "M8.5 14.5 H15.5 M8.5 17 H12.5" }
             path { d: "M7.5 20.5 V22 M16.5 20.5 V22" }
+        },
+        DeviceGlyph::SmokeDetector => rsx! {
+            path { d: "M4.5 5 H19.5" }
+            path { d: "M12 5 V7.4" }
+            circle { cx: "12", cy: "13.6", r: "6.6" }
+            circle { cx: "12", cy: "13.6", r: "2.6" }
+            circle { class: "is-fill", cx: "16.3", cy: "17.4", r: "0.9" }
+        },
+        DeviceGlyph::ManualCallPoint => rsx! {
+            rect { x: "4.5", y: "4.5", width: "15", height: "15", rx: "2" }
+            circle { cx: "12", cy: "12.6", r: "3.6" }
+            circle { class: "is-fill", cx: "12", cy: "12.6", r: "1.4" }
+            path { d: "M8.5 7.4 H15.5" }
+        },
+        DeviceGlyph::FireHydrant => rsx! {
+            rect { x: "5", y: "3.5", width: "14", height: "17", rx: "1.5" }
+            circle { cx: "12", cy: "10.2", r: "3.6" }
+            circle { class: "is-fill", cx: "12", cy: "10.2", r: "1.2" }
+            path { d: "M8.5 17.2 H15.5" }
+            path { d: "M9 3.5 V1.8 M15 3.5 V1.8" }
+        },
+        DeviceGlyph::Turnstile => rsx! {
+            rect { x: "2.5", y: "7.5", width: "5", height: "13", rx: "1" }
+            rect { x: "16.5", y: "7.5", width: "5", height: "13", rx: "1" }
+            path { class: "is-soft", d: "M7.5 10.5 L12 13 L7.5 15.5 Z" }
+            path { class: "is-soft", d: "M16.5 10.5 L12 13 L16.5 15.5 Z" }
+            path { d: "M12 6.6 V2.8 M10.2 4.5 L12 2.7 L13.8 4.5" }
         },
         DeviceGlyph::Glb => rsx! {
             path { d: "M12 2.8 L20 7.4 V16.6 L12 21.2 L4 16.6 V7.4 Z" }

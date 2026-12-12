@@ -2,9 +2,10 @@ use dioxus::prelude::*;
 use hmi_core::{
     BackdropStyle, BarDirection, BatchCommandResult, ButtonAction, CommandResult, DeviceModel,
     DeviceNode, EditorCommand, EditorSession, EquipmentKind, FIRST_STATION_PAGE_ID, HexColor,
-    HmiError, ProjectDocument, Rect, STATION_PAGE_COUNT, STATION_PAGE_IDS, Screen, TagSnapshot,
-    TagValue, TagValueType, TextAlign, UiNode, Widget2D, display_axis_to_scene, export_filename,
-    from_json, station_demo, station_screen_pairs, to_json, to_storage_json, unique_node_id,
+    HmiError, MAX_TAGS, ProjectDocument, Rect, STATION_PAGE_COUNT, STATION_PAGE_IDS, Screen,
+    TagSnapshot, TagValue, TagValueType, TextAlign, UiNode, Widget2D, display_axis_to_scene,
+    export_filename, from_json, station_demo, station_screen_pairs, station_tags, to_json,
+    to_storage_json, unique_node_id,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -74,9 +75,10 @@ pub use signals::{
     ACTIVE_SCREEN, AXIS_GIZMO_3D, CAMERA_COMMAND, CAMERA_COMMAND_REVISION, CAMERA_RESET_REVISION,
     CANVAS_TOOL, CONTROLLER_TUNING_HUD, DELETE_FX, DELETE_FX_REVISION, DOCUMENT_REVISION,
     ENGINE_STATUS, FIELD_ERROR_ANNOUNCEMENT, GAMEPAD_MENU_HUD, GAMEPAD_STATUS, GUIDE_OPEN,
-    GUIDE_SCROLL_REQUEST, GUIDE_SECTION, NOTICE_REVISION, REMOTE_RUNNER_ACTIVE,
-    REMOTE_RUNNER_CONNECTED, RUNTIME_ONLY, SAVE_STATUS, SELECTED_NODE, SELECTED_NODES,
-    SELECTED_TAG, SELECTION_REVISION, TAG_REVISION, VIEW_LABELS_3D, WEBGPU_READY, WORKSPACE_MODE,
+    GUIDE_SCROLL_REQUEST, GUIDE_SECTION, LEFT_PANEL_COLLAPSED, NOTICE_REVISION,
+    REMOTE_RUNNER_ACTIVE, REMOTE_RUNNER_CONNECTED, RIGHT_PANEL_COLLAPSED, RUNTIME_ONLY,
+    SAVE_STATUS, SELECTED_NODE, SELECTED_NODES, SELECTED_TAG, SELECTION_REVISION, TAG_REVISION,
+    VIEW_LABELS_3D, WEBGPU_READY, WORKSPACE_MODE, ZOOM_2D_REVISION,
 };
 pub use status::{
     announce_field_error, clear_field_error_announcement, clear_notice, mark_engine_failed,
@@ -90,9 +92,12 @@ pub use types::{
     SceneLabel3D, WorkspaceMode, palette_entries_for_screen,
 };
 pub use ui_state::{
-    active_screen, canvas_tool, cycle_guide_section, guide_open, guide_scroll_request,
-    guide_section, request_guide_scroll, runtime_only, select_screen, set_canvas_tool,
-    set_guide_open, set_guide_section, set_workspace_mode, toggle_guide, workspace_mode,
+    PanelLayout, active_screen, canvas_tool, cycle_guide_section, focus_mode, guide_open,
+    guide_scroll_request, guide_section, left_panel_collapsed, panel_layout, request_guide_scroll,
+    restore_panel_layout, right_panel_collapsed, runtime_only, select_screen, set_canvas_tool,
+    set_guide_open, set_guide_section, set_left_panel_collapsed, set_right_panel_collapsed,
+    set_workspace_mode, toggle_focus_mode, toggle_guide, toggle_left_panel, toggle_right_panel,
+    workspace_mode,
 };
 
 use selection::{CanvasClipboard, prune_selection};

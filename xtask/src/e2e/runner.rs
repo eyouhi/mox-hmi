@@ -62,6 +62,11 @@ impl Harness {
                 22,
                 "Left tree follows selection",
                 Self::flow_tree_follows_selection,
+            )?;
+            self.flow(
+                23,
+                "Panel layout and canvas overlays",
+                Self::flow_panel_layout_and_overlays,
             )
         })();
         match result {

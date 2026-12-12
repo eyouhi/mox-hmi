@@ -6,6 +6,7 @@ pub fn StatusBar() -> Element {
     let _ = bridge::DOCUMENT_REVISION();
     let _ = bridge::ACTIVE_SCREEN();
     let _ = bridge::SELECTED_NODE();
+    let _ = bridge::ZOOM_2D_REVISION();
     // 状态栏不显示 Tag 数值：只借用工程读取当前画面的名称与类型，
     // 既不订阅 4 Hz 的 TAG_REVISION，也不再深拷贝整个工程。
     let active_id = bridge::active_screen();

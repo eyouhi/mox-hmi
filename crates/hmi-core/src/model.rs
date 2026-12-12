@@ -76,6 +76,10 @@ pub enum EquipmentKind {
     CoolingTower,
     HeatExchanger,
     ControlCabinet,
+    SmokeDetector,
+    ManualCallPoint,
+    FireHydrant,
+    Turnstile,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -245,6 +249,26 @@ pub enum DeviceModel {
         color: HexColor,
     },
     ControlCabinet {
+        size: [f32; 3],
+        color: HexColor,
+    },
+    /// 吸顶烟感：size 为探头直径。
+    SmokeDetector {
+        size: f32,
+        color: HexColor,
+    },
+    /// 壁挂手动报警按钮：size 为外形边长。
+    ManualCallPoint {
+        size: f32,
+        color: HexColor,
+    },
+    /// 消火栓箱：size 为宽、高、深。
+    FireHydrant {
+        size: [f32; 3],
+        color: HexColor,
+    },
+    /// 检票闸机：size 为通道长（X）、高、两侧机箱总宽（Z）。
+    Turnstile {
         size: [f32; 3],
         color: HexColor,
     },

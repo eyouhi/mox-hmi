@@ -1,7 +1,7 @@
 use super::common::{
-    default_mapping_for_kind, execute_command, focus_canvas, format_hmi_error, format_number,
-    legal_mappings, model_label, report_error, target_label, valid_targets, valid_targets_3d,
-    widget_label,
+    Chevron, chevron_icon, default_mapping_for_kind, execute_command, focus_canvas,
+    format_hmi_error, format_number, legal_mappings, model_label, report_error, target_label,
+    valid_targets, valid_targets_3d, widget_label,
 };
 use crate::bridge;
 use dioxus::prelude::*;
@@ -55,6 +55,16 @@ pub fn Inspector() -> Element {
                 }
                 span { class: "selection-badge", "data-testid": "selection-id",
                     "{selection_label}"
+                }
+                button {
+                    class: "icon-button panel-collapse-button",
+                    "data-testid": "right-panel-collapse",
+                    title: "收起属性检查器 ⌘I",
+                    aria_label: "收起属性检查器",
+                    aria_expanded: "true",
+                    aria_keyshortcuts: "Meta+I Control+I",
+                    onclick: move |_| bridge::set_right_panel_collapsed(true),
+                    {chevron_icon(Chevron::Right)}
                 }
             }
             if multi_selection {

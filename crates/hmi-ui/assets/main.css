@@ -86,11 +86,15 @@ button { color: inherit; }
 }
 
 .mox-shell {
+  --left-col: 17rem;
+  --right-col: 22rem;
+  --rail-col: 1.75rem;
   display: grid;
-  grid-template-columns: 17rem minmax(0, 1fr) 22rem;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: var(--left-col) minmax(0, 1fr) var(--right-col);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "top top top"
+    "tools tools tools"
     "left main right"
     "bottom bottom bottom";
   width: 100%;
@@ -124,19 +128,64 @@ button { color: inherit; }
   box-shadow: inset 0 0 1.75rem rgba(151, 176, 255, 0.1);
 }
 
+.mox-shell.is-left-collapsed { --left-col: var(--rail-col); }
+.mox-shell.is-right-collapsed { --right-col: var(--rail-col); }
+.mox-shell.is-focus { --left-col: var(--rail-col); --right-col: var(--rail-col); }
+
 .mox-shell.is-run {
   grid-template-columns: 0 minmax(0, 1fr) 0;
-  grid-template-rows: auto minmax(0, 1fr) 0;
+  grid-template-rows: auto 0 minmax(0, 1fr) 0;
 }
 
 .topbar-slot { grid-area: top; min-width: 0; z-index: 20; }
+.tools-slot { grid-area: tools; min-width: 0; }
 .left-slot { grid-area: left; min-width: 0; min-height: 0; overflow: hidden; }
 .viewport-shell { grid-area: main; min-width: 0; min-height: 0; position: relative; }
 .right-slot { grid-area: right; min-width: 0; min-height: 0; overflow: hidden; }
 .footer-slot { grid-area: bottom; min-width: 0; }
 .left-slot.is-empty,
 .right-slot.is-empty,
-.footer-slot.is-empty { display: none; }
+.footer-slot.is-empty,
+.tools-slot.is-empty { display: none; }
+
+/* 面板收起后只留一条窄导轨，画布因此变宽。 */
+.left-slot.is-rail,
+.right-slot.is-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: var(--panel);
+}
+
+.left-slot.is-rail { border-right: 1px solid var(--line); }
+.right-slot.is-rail { border-left: 1px solid var(--line); }
+
+.panel-rail-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.panel-rail-toggle:hover { background: #101f27; color: var(--cyan); }
+.panel-rail-label { display: none; font-size: 0.6875rem; }
+
+.chevron-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 .topbar,
 .runtime-topbar {
@@ -758,7 +807,13 @@ ul.tag-rows {
   border-bottom: 1px solid var(--line-soft);
 }
 
-.inspector-heading { display: block; }
+.inspector-heading { display: block; position: relative; }
+
+.inspector-heading .panel-collapse-button {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+}
 
 .selection-badge {
   display: inline-block;
@@ -949,21 +1004,43 @@ ul.tag-rows {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  max-width: calc(100% - 1.5rem);
   pointer-events: none;
 }
 
+.canvas-hint-help {
+  position: relative;
+  display: flex;
+  pointer-events: auto;
+}
+
+/* 操作提示默认收起：悬停或聚焦问号按钮时才浮出，不再长期占用画布底部。 */
 .canvas-hint-copy {
-  padding: 0.375rem 0.625rem;
-  overflow: hidden;
-  border: 1px solid rgba(49, 81, 93, 0.8);
-  border-radius: 999px;
-  background: rgba(5, 15, 20, 0.78);
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.5rem);
+  /* 父容器只有问号按钮那么宽，绝对定位的收缩宽度会跟着变窄，必须按内容取宽。 */
+  width: max-content;
+  max-width: min(26rem, calc(100vw - 3rem));
+  padding: 0.5rem 0.625rem;
+  border: 1px solid rgba(49, 81, 93, 0.9);
+  border-radius: 0.5rem;
+  background: rgba(5, 15, 20, 0.94);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.3);
   color: var(--muted);
-  font-size: 0.625rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  backdrop-filter: blur(0.5rem);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.25rem);
+  transition: opacity 120ms ease, transform 120ms ease;
+  pointer-events: none;
+}
+
+.canvas-hint-help:hover .canvas-hint-copy,
+.canvas-hint-help:focus-within .canvas-hint-copy {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
 }
 
 .canvas-guide-button {
@@ -981,26 +1058,30 @@ ul.tag-rows {
 
 .canvas-guide-button:hover { background: #143a3d; }
 
+.canvas-guide-button[aria-pressed="true"] {
+  border-color: var(--cyan);
+  background: #143a3d;
+}
+
+.canvas-guide-button.is-round {
+  width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0;
+  font-weight: 750;
+}
+
+/* 组态笔收进顶栏下方的工具条，不再浮在画布上。 */
 .station-composer {
-  position: absolute;
-  top: 0.75rem;
-  left: 0.75rem;
-  z-index: 8;
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  max-width: calc(100% - 1.5rem);
-  padding: 0.32rem 0.42rem;
-  border: 1px solid rgba(61, 178, 213, 0.42);
-  border-radius: 0.6rem;
+  min-height: 2.5rem;
+  padding: 0.3125rem 1.125rem;
+  border-bottom: 1px solid rgba(61, 178, 213, 0.32);
   background:
     linear-gradient(180deg, rgba(8, 39, 55, 0.94), rgba(4, 20, 30, 0.94)),
     radial-gradient(circle at 0 0, rgba(62, 224, 255, 0.12), transparent 45%);
-  box-shadow:
-    inset 0 0 0 1px rgba(81, 225, 255, 0.04),
-    0 0.75rem 2rem rgba(0, 0, 0, 0.28);
   color: var(--text);
-  backdrop-filter: blur(0.75rem);
 }
 
 .composer-heading {
@@ -1137,6 +1218,7 @@ ul.tag-rows {
 }
 
 .composer-open-station {
+  margin-left: auto;
   padding: 0.18rem 0.48rem;
   border-color: rgba(75, 214, 255, 0.5);
   background: rgba(20, 83, 105, 0.45);
@@ -1163,10 +1245,9 @@ ul.tag-rows {
 
 @media (max-width: 47.5em) {
   .station-composer {
-    right: 0.5rem;
-    left: 0.5rem;
     flex-wrap: wrap;
     gap: 0.32rem;
+    padding-inline: 0.75rem;
   }
   .composer-heading { border-right: 0; }
   .composer-divider { display: none; }
@@ -1650,15 +1731,17 @@ ul.device-binding-list { display: grid; gap: 0.375rem; margin-top: 0.5rem; }
 .blocking-card h2 { margin: 0.875rem 0 0.5rem; font-size: 1.25rem; }
 .blocking-card p { margin: 0; color: var(--muted); line-height: 1.7; }
 
+/* 通知条放在画布顶部居中，不再压住右下角的视角与提示按钮。 */
 .notice {
-  position: fixed;
-  right: 1.375rem;
-  bottom: 3.25rem;
-  z-index: 100;
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
   display: flex;
   align-items: flex-start;
   gap: 0.5625rem;
-  width: min(28.75rem, calc(100vw - 2.75rem));
+  width: min(28.75rem, calc(100% - 1.5rem));
   padding: 0.6875rem 0.75rem;
   border: 1px solid var(--control-border);
   border-radius: 0.4375rem;
@@ -2324,7 +2407,7 @@ ul.ai-activity-list { min-height: 5.25rem; max-height: 13rem; overflow-y: auto; 
 .guide-foot .mini-button { margin-left: auto; }
 
 @media (max-width: 80em) {
-  .mox-shell { grid-template-columns: 15.5rem minmax(0, 1fr) 20.25rem; }
+  .mox-shell { --left-col: 15.5rem; --right-col: 20.25rem; }
   .right-panel { font-size: 0.75rem; }
   .topbar { gap: 0.5625rem; padding-inline: 0.75rem; }
   .brand-block { min-width: 11.25rem; }
@@ -2339,9 +2422,10 @@ ul.ai-activity-list { min-height: 5.25rem; max-height: 13rem; overflow-y: auto; 
 @media (max-width: 70em) {
   .mox-shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(22rem, 60dvh) auto auto;
+    grid-template-rows: auto auto auto minmax(22rem, 60dvh) auto auto;
     grid-template-areas:
       "top"
+      "tools"
       "left"
       "main"
       "right"
@@ -2353,9 +2437,10 @@ ul.ai-activity-list { min-height: 5.25rem; max-height: 13rem; overflow-y: auto; 
 
   .mox-shell.is-run {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(24rem, 1fr) 0 0 0;
+    grid-template-rows: auto 0 minmax(24rem, 1fr) 0 0 0;
     grid-template-areas:
       "top"
+      "tools"
       "main"
       "left"
       "right"
@@ -2363,6 +2448,17 @@ ul.ai-activity-list { min-height: 5.25rem; max-height: 13rem; overflow-y: auto; 
     height: 100dvh;
     overflow: hidden;
   }
+
+  /* 纵向布局下导轨变成一条横向按钮，避免占掉画布高度。 */
+  .left-slot.is-rail,
+  .right-slot.is-rail {
+    flex-direction: row;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .panel-rail-toggle { min-height: 2rem; }
+  .panel-rail-label { display: inline; }
 
   .left-slot,
   .right-slot { overflow: visible; }
@@ -2391,7 +2487,6 @@ ul.ai-activity-list { min-height: 5.25rem; max-height: 13rem; overflow-y: auto; 
     max-height: 40dvh;
   }
   .ai-tunnel.is-collapsed { width: min(16rem, calc(100vw - 2rem)); max-width: 16rem; }
-  .notice { right: 1rem; bottom: 1rem; }
   .device-details { right: 1rem; bottom: 1rem; width: min(22rem, calc(100vw - 2rem)); }
 }
 
@@ -2408,7 +2503,7 @@ ul.ai-activity-list { min-height: 5.25rem; max-height: 13rem; overflow-y: auto; 
   }
   .toolbar-group { width: 100%; }
   .palette-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .notice { left: 1rem; right: 1rem; width: auto; }
+  .notice { left: 1rem; right: 1rem; width: auto; transform: none; }
   .ai-activity { grid-template-columns: 1fr auto; }
   .ai-activity-time { grid-column: 1 / -1; }
   .status-bar { gap: 0.375rem 0.75rem; }

@@ -553,9 +553,20 @@ pub fn pointer_over_canvas(position: Vec2) -> bool {
     }
     #[cfg(target_arch = "wasm32")]
     {
-        web_sys::window()
-            .and_then(|window| window.document())
-            .and_then(|document| document.element_from_point(position.x, position.y))
+        let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+            return false;
+        };
+        let Some(canvas) = document.get_element_by_id("bevy-canvas") else {
+            return false;
+        };
+        // `position` 是画布内坐标，`element_from_point` 要的是视口坐标：画布不在视口
+        // 原点（左栏、顶栏、工具条都占位），不换算会把画布左上的按下全部判成不在画布上。
+        let rect = canvas.get_bounding_client_rect();
+        document
+            .element_from_point(
+                rect.left() as f32 + position.x,
+                rect.top() as f32 + position.y,
+            )
             .is_some_and(|element| element.id() == "bevy-canvas")
     }
 }

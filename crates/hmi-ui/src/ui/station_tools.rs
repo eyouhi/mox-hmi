@@ -1,7 +1,7 @@
 use super::common::focus_canvas;
 use crate::bridge::{self, CanvasTool, NoticeLevel};
 use dioxus::prelude::*;
-use hmi_core::{BackdropStyle, STATION_PAGE_IDS, Screen, Widget2D};
+use hmi_core::{BackdropStyle, STATION_PAGE_COUNT, STATION_PAGE_IDS, Screen, Widget2D};
 
 const BACKDROPS: [(BackdropStyle, &str, &str); 4] = [
     (BackdropStyle::TechnicalGrid, "网格", "技术网格背景"),
@@ -74,7 +74,7 @@ pub fn StationComposer() -> Element {
             button {
                 class: "composer-open-station",
                 "data-testid": "open-station-composer",
-                title: "生成或打开 18 个专业：每个专业含 2D 工艺页与配套 3D 机房",
+                title: "生成或打开 {STATION_PAGE_COUNT} 个专业：每个专业含 2D 工艺页与配套 3D 机房",
                 onclick: move |_| match bridge::open_station_pages() {
                     Ok(()) => focus_canvas(),
                     Err(error) => bridge::set_notice(NoticeLevel::Error, error),
