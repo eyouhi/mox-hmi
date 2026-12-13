@@ -163,6 +163,14 @@ pub const PALETTE_2D: &[PaletteEntry] = &[
         label: "风机",
     },
     PaletteEntry {
+        kind: "pump",
+        label: "水泵",
+    },
+    PaletteEntry {
+        kind: "ahu",
+        label: "AHU",
+    },
+    PaletteEntry {
         kind: "chiller",
         label: "冷水机组",
     },
@@ -189,6 +197,10 @@ pub const PALETTE_2D: &[PaletteEntry] = &[
     PaletteEntry {
         kind: "fire-hydrant",
         label: "消火栓",
+    },
+    PaletteEntry {
+        kind: "valve",
+        label: "阀门",
     },
     PaletteEntry {
         kind: "turnstile",

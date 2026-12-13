@@ -4,8 +4,6 @@ use super::assets::{
 use super::input;
 use super::two_d::{HmiRotor, HmiScreenContent, HmiSpin, RotorAxis};
 use ahu::spawn_ahu;
-use bevy::asset::LoadState;
-use bevy::gltf::prelude::GltfAssetLabel;
 use bevy::picking::mesh_picking::ray_cast::{MeshRayCast, MeshRayCastSettings, RayCastVisibility};
 use bevy::picking::prelude::*;
 use bevy::prelude::*;
@@ -16,6 +14,7 @@ use fan::spawn_fan;
 use fire_afc::{
     spawn_fire_hydrant, spawn_manual_call_point, spawn_smoke_detector, spawn_turnstile,
 };
+pub use glb::settle_glb;
 use glb::spawn_glb;
 use hmi_core::{DeviceModel, DeviceNode, HexColor, Screen};
 use piping::{spawn_duct_3d, spawn_pipe_3d, spawn_valve};
@@ -43,6 +42,8 @@ pub struct HmiGlbPending {
     pub path: String,
     pub handle: Handle<WorldAsset>,
     pub placeholder: Entity,
+    /// 内置精细模型的设备快照；用户自定义 GLB 为 `None`。
+    pub device: Option<glb::PendingDevice>,
 }
 
 #[derive(Component)]
@@ -206,81 +207,14 @@ pub(crate) fn spawn_device(
         selection_ring: Entity::PLACEHOLDER,
     };
 
-    commands
-        .entity(root)
-        .with_children(|parent| match &node.model {
-            DeviceModel::Ahu { size, color } => {
-                spawn_ahu(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::Fan { size, color } => {
-                spawn_fan(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::Pump { size, color } => {
-                spawn_pump(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::Duct {
-                length,
-                diameter,
-                color,
-            } => spawn_duct_3d(
-                parent,
-                meshes,
-                materials,
-                node,
-                PipeSpec {
-                    length: *length,
-                    diameter: *diameter,
-                    color,
-                },
-                &mut visual,
-            ),
-            DeviceModel::Pipe {
-                length,
-                diameter,
-                color,
-            } => spawn_pipe_3d(
-                parent,
-                meshes,
-                materials,
-                node,
-                PipeSpec {
-                    length: *length,
-                    diameter: *diameter,
-                    color,
-                },
-                &mut visual,
-            ),
-            DeviceModel::Valve { size, color } => {
-                spawn_valve(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::Chiller { size, color } => {
-                spawn_chiller(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::CoolingTower { size, color } => {
-                spawn_cooling_tower(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::HeatExchanger { size, color } => {
-                spawn_heat_exchanger(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::ControlCabinet { size, color } => {
-                spawn_control_cabinet(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::SmokeDetector { size, color } => {
-                spawn_smoke_detector(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::ManualCallPoint { size, color } => {
-                spawn_manual_call_point(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::FireHydrant { size, color } => {
-                spawn_fire_hydrant(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::Turnstile { size, color } => {
-                spawn_turnstile(parent, meshes, materials, node, *size, color, &mut visual)
-            }
-            DeviceModel::Glb { path } => {
-                spawn_glb(parent, meshes, materials, asset_server, node, path)
-            }
-        });
+    let builtin = glb::builtin_glb_path(&node.model);
+    commands.entity(root).with_children(|parent| {
+        if let Some(path) = builtin {
+            glb::spawn_builtin_glb(parent, meshes, materials, asset_server, node, root, path);
+        } else {
+            spawn_procedural_parts(parent, meshes, materials, asset_server, node, &mut visual);
+        }
+    });
 
     let ring_material = materials.add(StandardMaterial {
         base_color: Color::srgb(0.18, 0.95, 0.87),
@@ -304,6 +238,88 @@ pub(crate) fn spawn_device(
         .id();
     visual.selection_ring = ring;
     Some(visual)
+}
+
+/// 程序化模型：内置精细模型加载失败时的回退，也是用户自定义 GLB 的入口。
+pub(super) fn spawn_procedural_parts(
+    parent: &mut ChildSpawnerCommands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    asset_server: &AssetServer,
+    node: &DeviceNode,
+    visual: &mut DeviceVisual,
+) {
+    match &node.model {
+        DeviceModel::Ahu { size, color } => {
+            spawn_ahu(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::Fan { size, color } => {
+            spawn_fan(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::Pump { size, color } => {
+            spawn_pump(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::Duct {
+            length,
+            diameter,
+            color,
+        } => spawn_duct_3d(
+            parent,
+            meshes,
+            materials,
+            node,
+            PipeSpec {
+                length: *length,
+                diameter: *diameter,
+                color,
+            },
+            visual,
+        ),
+        DeviceModel::Pipe {
+            length,
+            diameter,
+            color,
+        } => spawn_pipe_3d(
+            parent,
+            meshes,
+            materials,
+            node,
+            PipeSpec {
+                length: *length,
+                diameter: *diameter,
+                color,
+            },
+            visual,
+        ),
+        DeviceModel::Valve { size, color } => {
+            spawn_valve(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::Chiller { size, color } => {
+            spawn_chiller(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::CoolingTower { size, color } => {
+            spawn_cooling_tower(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::HeatExchanger { size, color } => {
+            spawn_heat_exchanger(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::ControlCabinet { size, color } => {
+            spawn_control_cabinet(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::SmokeDetector { size, color } => {
+            spawn_smoke_detector(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::ManualCallPoint { size, color } => {
+            spawn_manual_call_point(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::FireHydrant { size, color } => {
+            spawn_fire_hydrant(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::Turnstile { size, color } => {
+            spawn_turnstile(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::Glb { path } => spawn_glb(parent, meshes, materials, asset_server, node, path),
+    }
 }
 
 fn label_height(model: &DeviceModel) -> f32 {
@@ -470,26 +486,6 @@ fn tag_descendants(
     }
 }
 
-pub fn settle_glb(
-    mut commands: Commands,
-    asset_server: Res<AssetServer>,
-    pending: Query<(Entity, &HmiGlbPending)>,
-) {
-    for (entity, glb) in &pending {
-        match asset_server.load_state(&glb.handle) {
-            LoadState::Loaded => {
-                commands.entity(glb.placeholder).despawn();
-                commands.entity(entity).remove::<HmiGlbPending>();
-            }
-            LoadState::Failed(error) => {
-                warn!("MOX HMI GLB load failed: {} ({error})", glb.path);
-                commands.entity(entity).remove::<HmiGlbPending>();
-            }
-            _ => {}
-        }
-    }
-}
-
 pub fn apply_material_patch(
     materials: &mut Assets<StandardMaterial>,
     handles: &[Handle<StandardMaterial>],
@@ -510,6 +506,7 @@ pub fn apply_material_patch(
 mod tests {
     use super::*;
     use bevy::asset::AssetPlugin;
+    use bevy::tasks::{IoTaskPool, TaskPool};
     use hmi_core::{DeviceModel, DeviceNode, HexColor};
 
     fn valve_node(id: &str, x: f32) -> DeviceNode {
@@ -534,6 +531,9 @@ mod tests {
     fn patch_three_d_screen_rebuilds_only_changed_devices() {
         let mut app = App::new();
         app.add_plugins(AssetPlugin::default());
+        app.init_asset::<WorldAsset>();
+        // `asset_server.load` 会在 IO 线程池上派发加载任务。
+        IoTaskPool::get_or_init(TaskPool::default);
         let asset_server = app.world().resource::<AssetServer>().clone();
         let mut meshes = Assets::<Mesh>::default();
         let mut materials = Assets::<StandardMaterial>::default();

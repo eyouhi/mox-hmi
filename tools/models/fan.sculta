@@ -1,0 +1,151 @@
+# 箱式轴流风机 —— MOX HMI 3D 设备模型
+# 坐标：X 向右，Z 向上，-Y 为正面（导出后对应 Bevy +Z）。单位：米。
+# 默认尺寸 [w, h, d] = [1.8, 1.8, 1.8]，原点与程序化模型一致（箱体居中）。
+# 命名约定：rotor_z 为随转速转动的叶轮；材质 body 在运行时替换为节点颜色。
+
+w = 1.8
+h = 1.8
+d = 1.8
+
+hh = 0.78 * h            # 箱体高
+hy = 0.03 * h            # 箱体中心高
+tp = hy + hh / 2         # 上横梁中心高
+bt = hy - hh / 2         # 下横梁中心高
+fx = 0.46 * d            # 前后围板（正面在 -Y）
+sx = 0.48 * w            # 左右围板
+ir = 0.30 * h            # 进风口半径
+my = 0.06 * d            # 电机中心在 sculta 的 Y（Bevy Z 为 -0.06d）
+bz = -0.5 * h            # 底座底面高
+iso = 0.122              # 减振器高度
+pc = -fx - 0.03          # 控制箱中心 Y
+
+# 箱体：竖向倒角的外壳。
+body = box(2 * sx, 2 * fx, hh, at=(0, 0, hy))
+  | bevel(vertical, 0.025, segs=2)
+  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+
+# 框架立柱与横梁、电机散热筋、接线盒、出风筒内壁、滑橇和控制箱外壳。
+dark = [
+  box(0.07, 0.07, hh + 0.04, at=(-sx, -fx, hy)),
+  box(0.07, 0.07, hh + 0.04, at=(sx, -fx, hy)),
+  box(0.07, 0.07, hh + 0.04, at=(-sx, fx, hy)),
+  box(0.07, 0.07, hh + 0.04, at=(sx, fx, hy)),
+  box(2 * sx, 0.07, 0.06, at=(0, -fx, tp)),
+  box(2 * sx, 0.07, 0.06, at=(0, fx, tp)),
+  box(2 * sx, 0.07, 0.06, at=(0, -fx, bt)),
+  box(2 * sx, 0.07, 0.06, at=(0, fx, bt)),
+  box(0.07, 2 * fx, 0.06, at=(-sx, 0, tp)),
+  box(0.07, 2 * fx, 0.06, at=(sx, 0, tp)),
+  box(0.07, 2 * fx, 0.06, at=(-sx, 0, bt)),
+  box(0.07, 2 * fx, 0.06, at=(sx, 0, bt)),
+  box(0.1 * w, 0.1 * d, 0.07 * h, at=(sx + 0.1 * w, my, hy + 0.11 * h)),
+  box(0.7 * w, 0.02, hh * 0.72, at=(0, fx + 0.09, hy)),
+  box(0.92 * w, 0.1, 0.08, at=(0, -0.34 * d, bz + 0.04)),
+  box(0.92 * w, 0.1, 0.08, at=(0, 0.34 * d, bz + 0.04)),
+  box(0.38 * w, 0.2 * d, 0.02, at=(0, -0.08 * d, tp + 0.21)),
+  box(0.12 * w, 0.05, 0.085 * h, at=(-sx + 0.08 * w, pc, tp - 0.07 * h)),
+  cone(ir * 1.02, ir * 1.18, 0.14, segs=48) | rot(90, 0, 0) | move(0, -fx - 0.09, hy),
+] + [
+  torus(0.125 * h, 0.013 * h, segs=32, rings=10) | rot(0, 90, 0) | move(sx + 0.1 * w - 0.06 * w + i * 0.03 * w, my, hy)
+  for i in range(5)
+] | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+
+# 顶部接线箱、进风法兰盘、电机筒身、电机支架、底座板和侧检修门。
+trim = [
+  box(0.46 * w, 0.28 * d, 0.16, at=(0, -0.08 * d, tp + 0.08)),
+  cyl(ir * 1.42, 0.03, axis=y, at=(0, -fx - 0.015, hy)),
+  cyl(0.09 * h, 0.16 * w, axis=x, at=(sx + 0.1 * w, my, hy)),
+  box(0.06 * w, 0.2 * d, 0.2 * h, at=(sx + 0.02 * w, my, hy)),
+  box(0.84 * w, 0.9 * d, 0.05, at=(0, 0, bt - 0.025)),
+  box(0.035, 0.42 * d, 0.3 * h, at=(-sx - 0.02, 0, hy - 0.02 * h)),
+  box(0.12 * w * 0.96, 0.02, 0.085 * h * 0.94, at=(-sx + 0.08 * w, pc - 0.025, tp - 0.07 * h)),
+] | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+
+# 进风喇叭口与轮缘、防护网圆环与中心罩、电机端盖、吊环、合页、铭牌和减振器垫板。
+steel = [
+  torus(ir * 1.17, 0.038, segs=48, rings=10) | rot(90, 0, 0) | move(0, -fx - 0.16, hy),
+  torus(ir * 0.526, 0.0135, segs=40, rings=8) | rot(90, 0, 0) | move(0, -fx - 0.27, hy),
+  torus(ir * 0.887, 0.0135, segs=48, rings=8) | rot(90, 0, 0) | move(0, -fx - 0.27, hy),
+  sphere(ir * 0.2, segs=24, rings=12) | move(0, -fx - 0.29, hy),
+  sphere(0.09 * h, segs=24, rings=12) | move(sx + 0.18 * w, my, hy),
+  box(0.14 * w, 0.012, 0.045 * h, at=(sx - 0.1 * w, -fx - 0.012, bt + 0.06 * h)),
+  box(0.098 * w, 0.008, 0.0054 * h, at=(sx - 0.1 * w - 0.005, -fx - 0.02, bt + 0.06 * h + 0.008)),
+  box(0.063 * w, 0.008, 0.0054 * h, at=(sx - 0.1 * w - 0.005, -fx - 0.02, bt + 0.06 * h - 0.008)),
+  box(0.0306, 0.016, 0.0459, at=(-sx + 0.08 * w + 0.0648, pc - 0.01, tp - 0.07 * h + 0.0275)),
+  cyl(0.018, 0.05, axis=y, at=(-sx - 0.04, 0.18 * d, hy + 0.1 * h)),
+  cyl(0.018, 0.05, axis=y, at=(-sx - 0.04, 0.18 * d, hy - 0.14 * h)),
+  box(0.12, 0.12, 0.0146, at=(-0.32 * w, -0.34 * d, bz + 0.08 + iso * 0.06)),
+  box(0.12, 0.12, 0.0146, at=(-0.32 * w, -0.34 * d, bz + 0.08 + iso * 0.94)),
+  box(0.12, 0.12, 0.0146, at=(-0.32 * w, 0.34 * d, bz + 0.08 + iso * 0.06)),
+  box(0.12, 0.12, 0.0146, at=(-0.32 * w, 0.34 * d, bz + 0.08 + iso * 0.94)),
+  box(0.12, 0.12, 0.0146, at=(0.32 * w, -0.34 * d, bz + 0.08 + iso * 0.06)),
+  box(0.12, 0.12, 0.0146, at=(0.32 * w, -0.34 * d, bz + 0.08 + iso * 0.94)),
+  box(0.12, 0.12, 0.0146, at=(0.32 * w, 0.34 * d, bz + 0.08 + iso * 0.06)),
+  box(0.12, 0.12, 0.0146, at=(0.32 * w, 0.34 * d, bz + 0.08 + iso * 0.94)),
+] + [
+  torus(0.065, 0.015, segs=20, rings=8) | rot(90, 0, 0) | move(0.4 * w * s, 0, tp + 0.07)
+  for s in (-1, 1)
+] | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+
+# 法兰螺栓圈、防护网辐条、接线箱盖、检修门把手和出风风阀叶片。
+accent = [
+  cyl(0.022, 0.05, segs=6, axis=y, at=(ir * 1.3 * cos(2 * pi * i / 8), -fx - 0.03, hy + ir * 1.3 * sin(2 * pi * i / 8)))
+  for i in range(8)
+] + [
+  box(ir * 2.5, 0.022, 0.022) | rot(0, -45 * i, 0) | move(0, -fx - 0.285, hy) for i in range(4)
+] + [
+  box(0.54 * w, 0.36 * d, 0.045, at=(0, -0.08 * d, tp + 0.18)),
+  cyl(0.016, 0.05, axis=z, at=(sx + 0.1 * w, my, hy + 0.2 * h)),
+] + [
+  cyl(0.013, 0.022, segs=6, axis=z, at=(0.24 * w * ((i % 2) * 2 - 1), -0.08 * d + 0.15 * d * ((floor(i / 2) % 2) * 2 - 1), tp + 0.205))
+  for i in range(4)
+] + [
+  cyl(0.014, 0.03, segs=6, axis=x, at=(sx + 0.03 * w, my + 0.07 * d * ((i % 2) * 2 - 1), hy + 0.07 * h * ((floor(i / 2) % 2) * 2 - 1)))
+  for i in range(4)
+] + [
+  cyl(0.02, 0.1 * h, axis=z, at=(-sx - 0.05, -0.1 * d, hy - 0.02 * h)),
+] + [
+  box(0.7 * w, 0.09, 0.03) | rot(34.4, 0, 0) | move(0, fx + 0.11, hy - hh * 0.3 + i * hh * 0.15)
+  for i in range(5)
+] | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+
+# 出风软接与减振器橡胶弹簧。
+rubber = [
+  box(0.84 * w, 0.04, 0.9 * hh, at=(0, fx + 0.02, hy)),
+  box(0.84 * w, 0.055, 0.9 * hh, at=(0, fx + 0.04, hy)),
+  box(0.84 * w, 0.055, 0.86 * hh, at=(0, fx + 0.06, hy)),
+  box(0.12, 0.12, 0.01, at=(-0.32 * w, -0.34 * d, bz + 0.08 + iso * 0.5)),
+  box(0.12, 0.12, 0.01, at=(-0.32 * w, 0.34 * d, bz + 0.08 + iso * 0.5)),
+  box(0.12, 0.12, 0.01, at=(0.32 * w, -0.34 * d, bz + 0.08 + iso * 0.5)),
+  box(0.12, 0.12, 0.01, at=(0.32 * w, 0.34 * d, bz + 0.08 + iso * 0.5)),
+  tube([(sx + 0.1 * w, my, hy + 0.2 * h), (sx + 0.16 * w, my, hy + 0.34 * h), (sx + 0.04 * w, my - 0.01, tp + 0.03), (-0.14 * w, my - 0.01, tp + 0.04), (-0.2 * w, -0.08 * d, tp + 0.04), (-0.06 * w, -0.09 * d, tp + 0.07)], r=0.012),
+] + [
+  torus(0.033, 0.0095, segs=16, rings=8) | move(0.32 * w * ((i % 2) * 2 - 1), 0.34 * d * ((floor(i / 2) % 2) * 2 - 1), bz + 0.08 + iso * (0.3 + 0.2 * floor(i / 4)))
+  for i in range(12)
+] | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
+
+# 控制面板：发光屏、三色指示灯、急停按钮。
+screen = box(0.12 * w * 0.52, 0.02, 0.085 * h * 0.42, at=(-sx + 0.08 * w - 0.0389, pc - 0.037, tp - 0.07 * h + 0.0245))
+  | mat("screen", color=(0.12, 0.78, 0.72), emissive=(0.12, 0.78, 0.72), emissive_strength=1.6)
+
+led_green = cyl(0.0092, 0.02, axis=y, at=(-sx + 0.08 * w - 0.0734, pc - 0.039, tp - 0.07 * h - 0.0367))
+  | mat("led_green", color=(0.2, 0.95, 0.75), emissive=(0.2, 0.95, 0.75), emissive_strength=2.2)
+
+led_amber = cyl(0.0092, 0.02, axis=y, at=(-sx + 0.08 * w - 0.0388, pc - 0.039, tp - 0.07 * h - 0.0367))
+  | mat("led_amber", color=(0.98, 0.7, 0.2), emissive=(0.98, 0.7, 0.2), emissive_strength=2.2)
+
+led_blue = cyl(0.0092, 0.02, axis=y, at=(-sx + 0.08 * w - 0.0042, pc - 0.039, tp - 0.07 * h - 0.0367))
+  | mat("led_blue", color=(0.3, 0.75, 1.0), emissive=(0.3, 0.75, 1.0), emissive_strength=2.2)
+
+warning = cyl(0.0184, 0.02, axis=y, at=(-sx + 0.08 * w + 0.0648, pc - 0.037, tp - 0.07 * h - 0.0306))
+  | mat("warning", color=(0.9, 0.72, 0.16), metallic=0.12, roughness=0.48)
+
+led_red = cyl(0.0122, 0.035, axis=y, at=(-sx + 0.08 * w + 0.0648, pc - 0.055, tp - 0.07 * h - 0.0306))
+  | mat("led_red", color=(1.0, 0.24, 0.22), emissive=(1.0, 0.24, 0.22), emissive_strength=2.2)
+
+# 叶轮：轮毂、六片带扭角的叶片和外缘环，绕 Bevy Z 轴（sculta Y）转动。
+rotor_z = ([cyl(0.07, 0.05, axis=y, at=(0, -fx - 0.2, hy))]
+  + [box(0.42, 0.09, 0.014) | move(0.28, 0, 0) | rot(20, 0, 0) | rot(0, 60 * i, 0) | move(0, -fx - 0.2, hy) for i in range(6)]
+  + [torus(ir * 0.86, 0.012, segs=48, rings=8) | rot(90, 0, 0) | move(0, -fx - 0.2, hy)])
+  | pivot((0, -fx - 0.2, hy))
+  | mat("blade", color=(0.2, 0.62, 0.64), metallic=0.55, roughness=0.3)

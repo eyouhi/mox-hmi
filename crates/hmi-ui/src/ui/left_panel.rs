@@ -513,6 +513,9 @@ fn ComponentPalette() -> Element {
                     PaletteButton { test_id: "add-page-link", label: "页面跳转", glyph: "↗", kind: "page-link" }
                     PaletteButton { test_id: "add-pipe", label: "管线", glyph: "┄", kind: "pipe" }
                     PaletteButton { test_id: "add-equipment-symbol", label: "风机", glyph: "◇", kind: "equipment" }
+                    PaletteButton { test_id: "add-2d-pump", label: "水泵", glyph: "⊙", kind: "pump" }
+                    PaletteButton { test_id: "add-2d-ahu", label: "AHU", glyph: "▩", kind: "ahu" }
+                    PaletteButton { test_id: "add-2d-valve", label: "阀门", glyph: "◈", kind: "valve" }
                     PaletteButton { test_id: "add-2d-chiller", label: "冷机", glyph: "▥", kind: "chiller" }
                     PaletteButton { test_id: "add-2d-cooling-tower", label: "冷却塔", glyph: "⌂", kind: "cooling-tower" }
                     PaletteButton { test_id: "add-2d-heat-exchanger", label: "换热器", glyph: "≋", kind: "heat-exchanger" }

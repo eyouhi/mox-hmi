@@ -1,0 +1,210 @@
+# 风冷螺杆冷水机组 —— MOX HMI 3D 设备模型
+# 坐标：X 向右，Z 向上，-Y 为正面（导出后对应 Bevy +Z）。单位：米。
+# 原点与尺寸框和程序化模型一致：默认尺寸 [w, h, d] = [3.2, 2.0, 2.2]。
+# 位置一律按 Bevy 坐标（x 右、y 上、z 朝前）书写，由 b3/vy/vx/vz 等包装宏换算成 sculta 坐标。
+# 命名约定：rotor_<轴> 为随转速转动的节点；材质 body 在运行时替换为节点颜色。
+
+w = 3.2
+h = 2.0
+d = 2.2
+
+# Bevy (bx, by, bz) -> sculta (bx, -bz, by)；尺寸同样交换 Y/Z。
+def at3(bx, by, bz) = (bx, -bz, by)
+def b3(sx, sy, sz, px, py, pz) = box(sx, sz, sy, at=(px, -pz, py))
+def vy(r, len, px, py, pz, segs=32) = cyl(r, len, segs=segs, at=(px, -pz, py))
+def vx(r, len, px, py, pz, segs=32) = cyl(r, len, segs=segs, axis=x, at=(px, -pz, py))
+def vz(r, len, px, py, pz, segs=32) = cyl(r, len, segs=segs, axis=y, at=(px, -pz, py))
+def hring(R, r, px, py, pz, segs=40, rings=8) = torus(R, r, segs=segs, rings=rings) | move(px, -pz, py)
+def xring(R, r, px, py, pz, segs=32, rings=8) = torus(R, r, segs=segs, rings=rings) | rot(0, 90, 0) | move(px, -pz, py)
+def ball(r, px, py, pz, segs=24, rings=12) = sphere(r, segs=segs, rings=rings) | move(px, -pz, py)
+
+base_y = -0.46 * h
+bh = 0.56 * h
+by = base_y + 0.04 * h + bh / 2
+btop = by + bh / 2
+front = 0.41 * d
+deck = btop + 0.04
+fr = 0.15 * h
+fx = 0.23 * w
+fz = 0.18 * d
+cr = 0.095 * h
+cl = 0.28 * w
+cy = deck + cr + 0.04
+cz = -0.12 * d
+pcx = 0.33 * w
+pcy = by + 0.04 * h
+pcz = front + 0.03
+pw = 0.14 * w
+ph = 0.22 * h
+rc_r = 0.7 * cr
+rc_y = deck + rc_r + 0.08 * h
+wy = by - 0.05 * h
+man_y = cy + cr + 0.18 * h
+
+# 底座：纵梁、横梁、角柱、盘管凹槽、压缩机鞍座、风机筒和面板壳体。
+dark = ([
+  b3(0.98 * w, 0.15, 0.10 * d, 0, -0.905, 0.34 * d) | bevel(vertical, 0.012),
+  b3(0.98 * w, 0.15, 0.10 * d, 0, -0.905, -0.34 * d) | bevel(vertical, 0.012),
+  b3(0.06 * w, 0.13, 0.68 * d, -0.40 * w, -0.92, 0),
+  b3(0.06 * w, 0.13, 0.68 * d, 0, -0.92, 0),
+  b3(0.06 * w, 0.13, 0.68 * d, 0.40 * w, -0.92, 0),
+  b3(0.06, bh, 0.06, -0.45 * w, by, front) | bevel(vertical, 0.01),
+  b3(0.06, bh, 0.06, 0.45 * w, by, front) | bevel(vertical, 0.01),
+  b3(0.06, bh, 0.06, -0.45 * w, by, -front) | bevel(vertical, 0.01),
+  b3(0.06, bh, 0.06, 0.45 * w, by, -front) | bevel(vertical, 0.01),
+  b3(0.60 * w, 0.76 * bh, 0.03, -0.10 * w, by, front + 0.012),
+  b3(0.60 * w, 0.76 * bh, 0.03, -0.10 * w, by, -front - 0.012),
+  b3(0.50 * cl, 0.05, 1.70 * cr, -fx, deck + 0.025, cz),
+  b3(0.50 * cl, 0.05, 1.70 * cr, fx, deck + 0.025, cz),
+  pipe(fr, 0.926 * fr, 0.10) | move(-fx, -fz, deck + 0.10),
+  pipe(fr, 0.926 * fr, 0.10) | move(fx, -fz, deck + 0.10),
+  b3(pw, ph, 0.05, pcx, pcy, pcz) | bevel(vertical, 0.008),
+  b3(0.10 * w, 0.012, 0.006, pcx - 0.02, by - 0.205 * h, front + 0.019),
+  b3(0.07 * w, 0.008, 0.006, pcx - 0.03, by - 0.175 * h, front + 0.019),
+])
+  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+
+# 机体：倒角箱体，运行时按节点颜色整体改色。
+body = b3(0.90 * w, bh, 2 * front, 0, by, 0)
+  | bevel(vertical, 0.03)
+  | bevel(top_rim, 0.02)
+  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+
+# 顶板、盘管压条、风机座板、压缩机筒体、水接口短管和面板面板。
+trim = ([
+  b3(0.94 * w, 0.04, 2 * front + 0.06, 0, btop + 0.02, 0) | bevel(vertical, 0.012),
+  b3(0.62 * w, 0.03, 0.04, -0.10 * w, by + 0.39 * bh, front + 0.02),
+  b3(0.62 * w, 0.03, 0.04, -0.10 * w, by - 0.39 * bh, front + 0.02),
+  b3(0.62 * w, 0.03, 0.04, -0.10 * w, by + 0.39 * bh, -front - 0.02),
+  b3(0.62 * w, 0.03, 0.04, -0.10 * w, by - 0.39 * bh, -front - 0.02),
+  vy(1.30 * fr, 0.05, -fx, deck + 0.025, fz),
+  vy(1.30 * fr, 0.05, fx, deck + 0.025, fz),
+  vx(cr, cl, -fx, cy, cz),
+  vx(cr, cl, fx, cy, cz),
+  vx(0.06 * h, 0.08 * w, -0.47 * w, wy, 0),
+  vx(0.06 * h, 0.08 * w, 0.47 * w, wy, 0),
+  b3(0.96 * pw, 0.94 * ph, 0.02, pcx, pcy, pcz + 0.025),
+])
+  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+
+# 盘管翅片、护网、压缩机端盖、水法兰、吊耳、地脚、储液器座和铭牌。
+def lug(px, pz) = b3(0.09, 0.11, 0.03, px, deck + 0.05, pz) | cut(vz(0.026, 0.09, px, deck + 0.06, pz))
+
+steel = ([
+  vx(0.20, 0.04, -0.51 * w, wy, 0),
+  vx(0.20, 0.04, 0.51 * w, wy, 0),
+  vx(0.15, 0.02, -0.53 * w, wy, 0),
+  vx(0.15, 0.02, 0.53 * w, wy, 0),
+  hring(fr, 0.073 * fr, -fx, deck + 0.15, fz, segs=44),
+  hring(fr, 0.073 * fr, fx, deck + 0.15, fz, segs=44),
+  hring(0.50 * fr, 0.024, -fx, deck + 0.20, fz, segs=32),
+  hring(0.805 * fr, 0.024, -fx, deck + 0.20, fz, segs=40),
+  hring(0.50 * fr, 0.024, fx, deck + 0.20, fz, segs=32),
+  hring(0.805 * fr, 0.024, fx, deck + 0.20, fz, segs=40),
+  ball(0.16 * fr, -fx, deck + 0.20, fz, segs=20, rings=10),
+  ball(0.16 * fr, fx, deck + 0.20, fz, segs=20, rings=10),
+  ball(cr, -fx - cl / 2, cy, cz),
+  ball(cr, -fx + cl / 2, cy, cz),
+  ball(cr, fx - cl / 2, cy, cz),
+  ball(cr, fx + cl / 2, cy, cz),
+  b3(0.06, 0.15, 0.22, -0.09, deck + 0.075, cz),
+  b3(0.06, 0.15, 0.22, 0.09, deck + 0.075, cz),
+  lug(-0.44 * w, front),
+  lug(0.44 * w, front),
+  lug(-0.44 * w, -front),
+  lug(0.44 * w, -front),
+  b3(0.10 * w, 0.05 * h, 0.012, pcx, by - 0.19 * h, front + 0.012),
+  b3(0.035 * pw, 0.30 * ph, 0.016, pcx + 0.30 * pw, pcy + 0.18 * ph, pcz + 0.033),
+  b3(0.17, 0.02, 0.17, -0.45 * w, -0.995, 0.34 * d),
+  b3(0.17, 0.02, 0.17, 0.45 * w, -0.995, 0.34 * d),
+  b3(0.17, 0.02, 0.17, -0.45 * w, -0.995, -0.34 * d),
+  b3(0.17, 0.02, 0.17, 0.45 * w, -0.995, -0.34 * d),
+  vy(0.042, 0.04, -0.45 * w, -0.905, 0.34 * d + 0.13, segs=6),
+  vy(0.042, 0.04, 0.45 * w, -0.905, 0.34 * d + 0.13, segs=6),
+  vy(0.042, 0.04, -0.45 * w, -0.905, -0.34 * d - 0.13, segs=6),
+  vy(0.042, 0.04, 0.45 * w, -0.905, -0.34 * d - 0.13, segs=6),
+]
+  + [b3(0.012, 0.70 * bh, 0.02, -0.10 * w + (i - 6.5) * 0.041 * w, by, front + 0.03) for i in range(14)]
+  + [b3(0.012, 0.70 * bh, 0.02, -0.10 * w + (i - 6.5) * 0.041 * w, by, -front - 0.03) for i in range(14)]
+  + [b3(0.022, 0.06, 0.022, -fx + 0.29 * cos(2 * pi * i / 4 + pi / 4), deck + 0.175, fz + 0.29 * sin(2 * pi * i / 4 + pi / 4)) for i in range(4)]
+  + [b3(0.022, 0.06, 0.022, fx + 0.29 * cos(2 * pi * i / 4 + pi / 4), deck + 0.175, fz + 0.29 * sin(2 * pi * i / 4 + pi / 4)) for i in range(4)])
+  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+
+# 护网辐条、风机座螺栓、水法兰螺栓、压缩机加强环和储液器。
+accent = ([
+  (b3(2.0 * fr, 0.016, 0.016, 0, 0, 0) | rot(0, 0, 45 * i) | move(-fx, -fz, deck + 0.20)) for i in range(4)]
+  + [(b3(2.0 * fr, 0.016, 0.016, 0, 0, 0) | rot(0, 0, 45 * i) | move(fx, -fz, deck + 0.20)) for i in range(4)]
+  + [vy(0.018, 0.045, -fx + 1.18 * fr * cos(2 * pi * i / 8), deck + 0.03, fz + 1.18 * fr * sin(2 * pi * i / 8), segs=6) for i in range(8)]
+  + [vy(0.018, 0.045, fx + 1.18 * fr * cos(2 * pi * i / 8), deck + 0.03, fz + 1.18 * fr * sin(2 * pi * i / 8), segs=6) for i in range(8)]
+  + [vx(0.016, 0.05, -0.51 * w - 0.015, wy + 0.16 * cos(2 * pi * i / 6), 0.16 * sin(2 * pi * i / 6), segs=6) for i in range(6)]
+  + [vx(0.016, 0.05, 0.51 * w + 0.015, wy + 0.16 * cos(2 * pi * i / 6), 0.16 * sin(2 * pi * i / 6), segs=6) for i in range(6)]
+  + [vx(0.1995, 0.027, -fx + off, cy, cz, segs=12) for off in [-0.269, 0, 0.269]]
+  + [vx(0.1995, 0.027, fx + off, cy, cz, segs=12) for off in [-0.269, 0, 0.269]]
+  + [vy(rc_r, 0.16 * h, 0, rc_y, cz),
+     ball(rc_r, 0, rc_y + 0.08 * h, cz, segs=24, rings=10),
+     ball(rc_r, 0, rc_y - 0.08 * h, cz, segs=24, rings=10),
+     hring(1.04 * rc_r, 0.012, 0, rc_y + 0.10, cz, segs=24),
+     hring(1.04 * rc_r, 0.012, 0, rc_y - 0.10, cz, segs=24)])
+  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+
+# 减振垫、水接口软接、面板电缆和格兰头。
+rubber = ([
+  b3(0.26, 0.02, 0.26, 0, -0.99, 0.34 * d),
+  b3(0.26, 0.02, 0.26, 0, -0.99, -0.34 * d),
+  xring(1.12 * 0.06 * h, 0.016, -0.49 * w, wy, 0, segs=24),
+  xring(1.12 * 0.06 * h, 0.016, 0.49 * w, wy, 0, segs=24),
+  vy(0.022, 0.05, 1.15, -0.44, 0.952),
+  tube([at3(1.15, -0.44, 0.952), at3(1.15, -0.55, 0.955), at3(1.15, -0.62, 0.93), at3(1.15, -0.66, 0.885)], r=0.014),
+])
+  | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
+
+# 压缩机排气管、冷媒总管、储液器接管和盘管集管。
+copper = ([
+  vy(0.025, 0.40, -fx - 0.3 * cl, cy + cr + 0.08 * h, cz),
+  vy(0.025, 0.40, fx + 0.3 * cl, cy + cr + 0.08 * h, cz),
+  ball(0.034, -fx - 0.3 * cl, man_y, cz, segs=16, rings=8),
+  ball(0.034, fx + 0.3 * cl, man_y, cz, segs=16, rings=8),
+  vx(0.03, 0.46 * w + 0.6 * cl, 0, man_y, cz),
+  vy(0.022, 0.30, 0, rc_y + 0.24, cz),
+  vy(0.022, 0.78, -0.40 * w, by, front + 0.038),
+  vy(0.022, 0.78, 0.19 * w, by, front + 0.038),
+  vy(0.022, 0.78, -0.40 * w, by, -front - 0.038),
+  vy(0.022, 0.78, 0.19 * w, by, -front - 0.038),
+])
+  | mat("copper", color=(0.78, 0.47, 0.26), metallic=0.55, roughness=0.3)
+
+# 面板显示屏玻璃罩。
+glass = b3(0.54 * pw, 0.44 * ph, 0.006, pcx - 0.18 * pw, pcy + 0.16 * ph, pcz + 0.037)
+  | mat("glass", color=(0.75, 0.92, 0.95), alpha=0.35, metallic=0.0, roughness=0.08)
+
+# 面板显示屏。
+screen = b3(0.52 * pw, 0.42 * ph, 0.02, pcx - 0.18 * pw, pcy + 0.16 * ph, pcz + 0.026)
+  | mat("screen", color=(0.12, 0.78, 0.72), emissive=(0.12, 0.78, 0.72), emissive_strength=1.6)
+
+# 运行与报警指示灯。
+led_green = vz(0.028, 0.024, pcx - 0.34 * pw, pcy - 0.24 * ph, pcz + 0.033)
+  | mat("led_green", color=(0.2, 0.95, 0.75), emissive=(0.2, 0.95, 0.75), emissive_strength=2.2)
+
+led_amber = vz(0.028, 0.024, pcx - 0.18 * pw, pcy - 0.24 * ph, pcz + 0.033)
+  | mat("led_amber", color=(0.98, 0.7, 0.2), emissive=(0.98, 0.7, 0.2), emissive_strength=2.2)
+
+# 急停按钮：黄色底座加红色按钮。
+warning = vz(0.12 * ph, 0.03, pcx + 0.30 * pw, pcy - 0.20 * ph, pcz + 0.032)
+  | mat("warning", color=(0.9, 0.72, 0.16), metallic=0.12, roughness=0.48)
+
+led_red = vz(0.08 * ph, 0.03, pcx + 0.30 * pw, pcy - 0.20 * ph, pcz + 0.055)
+  | mat("led_red", color=(1.0, 0.24, 0.22), emissive=(1.0, 0.24, 0.22), emissive_strength=2.2)
+
+# 冷凝风机转子：轮毂加六片带扭角的叶片，绕 Y 轴转动。
+def fan(px) = ([vy(0.11 * fr, 0.208 * fr, px, deck + 0.14, fz),
+    ball(0.13 * fr, px, deck + 0.19, fz, segs=20, rings=8)]
+  + [(box(0.766 * fr, 0.31 * fr, 0.034 * fr) | rot(28, 0, 0) | rot(0, 0, 30 + 60 * i)
+     | move(px + 0.478 * fr * cos(2 * pi * (30 + 60 * i) / 360), -fz + 0.478 * fr * sin(2 * pi * (30 + 60 * i) / 360), deck + 0.14)) for i in range(6)])
+
+rotor_y = fan(fx)
+  | pivot((fx, -fz, deck + 0.14))
+  | mat("blade", color=(0.2, 0.62, 0.64), metallic=0.55, roughness=0.3)
+
+rotor_y_2 = fan(-fx)
+  | pivot((-fx, -fz, deck + 0.14))
+  | mat("blade", color=(0.2, 0.62, 0.64), metallic=0.55, roughness=0.3)

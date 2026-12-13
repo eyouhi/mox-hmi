@@ -1,0 +1,75 @@
+# 双向检票闸机 —— MOX HMI 3D 设备模型
+# 坐标：X 右，Z 上，-Y 为正面（导出后对应 Bevy +Z）。单位：米。
+# 原点与尺寸框和程序化模型一致：默认尺寸 [w, h, d] = [1.6, 1.0, 1.0]，两侧机箱沿 Z 对置。
+# 命名约定：材质 body 的零件在运行时按节点颜色整体改色。
+
+w = 1.6
+h = 1.0
+d = 1.0
+
+side = 0.36 * d           # 两侧机箱中心 Y
+cd = 0.24 * d             # 机箱进深
+cw = 0.96 * w             # 机箱宽
+ch = 0.90 * h             # 机箱高
+fh = 0.42 * h             # 扇门高
+fd = (side - 0.5 * cd) * 0.86    # 扇门长度
+fy = side - 0.5 * cd      # 机箱内侧表面 Y
+ry = 0.48 * h             # 读卡面板高度
+
+# 底座：带倒角的底箱、缩进踢脚、地脚螺栓和橡胶密封条。
+plinth = ([box(w, 1.10 * cd, 0.040, at=(0, sgn * side, -0.48 * h)) | bevel(vertical, 0.006, segs=2) for sgn in [-1, 1]]
+  + [box(0.95 * w, 0.95 * cd, 0.014, at=(0, sgn * side, -0.493 * h)) for sgn in [-1, 1]])
+  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+
+rubber = [box(0.97 * w, 0.97 * cd, 0.008, at=(0, sgn * side, -0.462 * h)) for sgn in [-1, 1]]
+  | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
+
+# 机箱：圆角立边的柜体、外侧检修门凹板和两端面散热格栅。
+_vents = [box(0.032, 0.014, 0.086, at=(0.774 * (-1 + 2 * (i // 6)), (-1 + 2 * ((i // 3) % 2)) * side + (-0.048 + 0.048 * (i % 3)), -0.06 * h)) for i in range(12)]
+_panels = [box(1.30, 0.020, 0.600, at=(0, sgn * 0.474, 0.02)) for sgn in [-1, 1]]
+cabinet = ([box(cw, cd, ch, at=(0, sgn * side, -0.01 * h)) | bevel(vertical, 0.018, segs=3) for sgn in [-1, 1]])
+  | cut(_vents)
+  | cut(_panels)
+  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+
+# 顶盖：外伸盖板和盖下的密封缝。
+cap = ([box(0.98 * w, 1.06 * cd, 0.035, at=(0, sgn * side, 0.455 * h)) | bevel(all, 0.005) for sgn in [-1, 1]])
+  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+
+# 读卡模块：深色面板、灯带槽、检修板折缝、盖缝和密封条。
+reader = ([box(0.25 * w, 0.184, 0.024, at=(-0.30 * w, sgn * side, 0.474 * h)) | bevel(all, 0.004) for sgn in [-1, 1]]
+  + [box(0.52 * w, 0.040, 0.006, at=(0.12 * w, sgn * side, 0.4725 * h)) for sgn in [-1, 1]]
+  + [box(0.70 * w, 0.005, 0.006, at=(0, sgn * (fy - 0.0025), 0.05 * h)) for sgn in [-1, 1]]
+  + [box(0.005, 0.005, 0.56 * h, at=((-1 + 2 * (i % 2)) * 0.35 * w, (-1 + 2 * (i // 2)) * (fy - 0.0025), 0.05 * h)) for i in range(4)]
+  + [box(0.99 * w, 0.99 * cd, 0.005, at=(0, sgn * side, 0.436 * h)) for sgn in [-1, 1]]
+  + [box(0.070 * w, 0.100, 0.004, at=(-0.10 * w, sgn * side, 0.4875 * h)) for sgn in [-1, 1]])
+  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+
+# 读卡屏：发光屏面和屏边倒角。
+display = [box(0.233 * w, 0.156, 0.008, at=(-0.30 * w, sgn * side, 0.488 * h)) | bevel(all, 0.002) for sgn in [-1, 1]]
+  | mat("screen", color=(0.12, 0.78, 0.72), emissive=(0.12, 0.78, 0.72), emissive_strength=1.6)
+
+# 状态灯带：顶面八段蓝色指示。
+signal = [box(0.086, 0.026, 0.008, at=(0.12 * w + 0.096 * (i % 8) - 0.341, (-1 + 2 * (i // 8)) * side, 0.4745 * h)) for i in range(16)]
+  | mat("led_blue", color=(0.3, 0.75, 1.0), emissive=(0.3, 0.75, 1.0), emissive_strength=2.2)
+
+# 方向指示：端面三段绿色灯条和内侧方向的通行箭头。
+direction = ([box(0.020, 0.110, 0.042, at=((-1 + 2 * (i % 2)) * 0.776, (-1 + 2 * ((i // 2) % 2)) * side, 0.075 * h + 0.052 * (i // 4))) for i in range(12)]
+  + [extrude2d([(0.048, 0.0), (-0.030, 0.034), (-0.030, -0.034)], 0.0, 0.004) | rot(90, 0, 0) | move((-1 + 2 * (i % 2)) * 0.55, (-1 + 2 * (i // 2)) * 0.2415, 0.22 * h) for i in range(4)])
+  | mat("led_green", color=(0.2, 0.95, 0.75), emissive=(0.2, 0.95, 0.75), emissive_strength=2.2)
+
+# 扇门：玻璃翼板和金属自由端包边。
+flap = [box(0.060 * w, fd, fh, at=(0, sgn * (side - 0.5 * cd - 0.5 * fd), -0.06 * h)) | bevel(all, 0.004) for sgn in [-1, 1]]
+  | mat("glass", color=(0.75, 0.92, 0.95), alpha=0.35, metallic=0.0, roughness=0.08)
+
+# 扇门五金：自由端包边、两处根部夹持座、立轴、固定螺钉和地脚螺栓。
+edge = ([box(0.062 * w, 0.012, fh + 0.006, at=(0, sgn * (side - 0.5 * cd - fd), -0.06 * h)) for sgn in [-1, 1]]
+  + [box(0.070 * w, 0.046, 0.052, at=(0, (-1 + 2 * (i // 2)) * (fy - 0.014), -0.06 * h + (-1 + 2 * (i % 2)) * 0.130)) for i in range(4)]
+  + [cyl(0.011, 0.34 * h, axis=z, at=(0, sgn * (fy - 0.028), -0.06 * h)) for sgn in [-1, 1]]
+  + [cyl(0.005, 0.006, segs=6, axis=y, at=((-1 + 2 * (i % 2)) * 0.030, (-1 + 2 * (i // 2)) * (fy - 0.037), -0.06 * h)) for i in range(4)]
+  + [cyl(0.016, 0.014, segs=6, at=(0.78 * (-1 + 2 * (i % 2)), (-1 + 2 * (i // 4)) * side + 0.122 * (-1 + 2 * ((i // 2) % 2)), -0.455 * h)) for i in range(8)])
+  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+
+# 地面导向条：通道中心的黄色警戒条。
+floor = box(0.90 * w, 0.060, 0.010, at=(0, 0, -0.49 * h)) | bevel(all, 0.002)
+  | mat("warning", color=(0.9, 0.72, 0.16), metallic=0.12, roughness=0.48)

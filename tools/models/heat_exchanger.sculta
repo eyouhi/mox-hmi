@@ -1,0 +1,170 @@
+# 板式换热器 —— MOX HMI 3D 设备模型
+# 坐标：X 向右，Z 向上，-Y 为正面（导出后对应 Bevy +Z）。单位：米。
+# 原点与尺寸框和程序化模型一致：默认尺寸 [w, h, d] = [2.4, 1.6, 1.2]。
+# 位置一律按 Bevy 坐标（x 右、y 上、z 朝前）书写，由 b3/vy/vx/vz 等包装宏换算成 sculta 坐标。
+# 命名约定：rotor_<轴> 为随转速转动的节点；材质 body 在运行时替换为节点颜色。
+
+w = 2.4
+h = 1.6
+d = 1.2
+
+def at3(bx, by, bz) = (bx, -bz, by)
+def b3(sx, sy, sz, px, py, pz) = box(sx, sz, sy, at=(px, -pz, py))
+def vy(r, len, px, py, pz, segs=32) = cyl(r, len, segs=segs, at=(px, -pz, py))
+def vx(r, len, px, py, pz, segs=32) = cyl(r, len, segs=segs, axis=x, at=(px, -pz, py))
+def vz(r, len, px, py, pz, segs=32) = cyl(r, len, segs=segs, axis=y, at=(px, -pz, py))
+def hring(R, r, px, py, pz, segs=44, rings=6) = torus(R, r, segs=segs, rings=rings) | move(px, -pz, py)
+def zring(R, r, px, py, pz, segs=32, rings=6) = torus(R, r, segs=segs, rings=rings) | rot(90, 0, 0) | move(px, -pz, py)
+def ball(r, px, py, pz, segs=20, rings=10) = sphere(r, segs=segs, rings=rings) | move(px, -pz, py)
+
+base_y = -0.465 * h
+fh = 0.74 * h
+fy = base_y + 0.035 * h + fh / 2
+ftop = fy + fh / 2
+head_x = 0.36 * w
+fol_x = -0.30 * w
+ph = 0.6 * h
+pd = 0.66 * d
+pt = 0.036 * w
+p0 = -0.624
+pstep = 0.114
+gy = d * 0.4
+noz_x = head_x + 0.035 * w + 0.05 * h
+fl_x = noz_x + 0.08
+nz_y = 0.2 * h
+nz_z = 0.2 * d
+rod_top = ftop - 0.05 * h
+rod_bot = base_y + 0.1 * h
+tb_y = 0.24 * h
+tb_z = 0.37 * d
+lg_y = fy + nz_y
+lg_z = gy + 0.002
+
+# 底座、后立柱、板片托梁、导杆支座和铭牌刻线。
+dark = ([
+  b3(0.92 * w, 0.07 * h, 0.86 * d, 0, base_y, 0) | bevel(vertical, 0.015),
+  b3(0.86 * w, 0.02, 0.78 * d, 0, base_y + 0.06 * h, 0),
+  b3(0.04 * w, fh, 0.3 * d, -0.42 * w, fy, 0) | bevel(vertical, 0.012),
+  b3(0.64 * w, 0.025, 0.74 * d, (head_x + fol_x) / 2, base_y + 0.05 * h + 0.012, 0),
+  b3(0.05, 0.12, 0.14, -0.42 * w, rod_top + 0.03, 0),
+  b3(0.05, 0.12, 0.14, -0.42 * w, rod_bot - 0.03, 0),
+  b3(0.05, 0.12, 0.14, head_x + 0.02, rod_top + 0.03, 0),
+  b3(0.05, 0.12, 0.14, head_x + 0.02, rod_bot - 0.03, 0),
+  b3(0.10, 0.16, 0.22, -0.42 * w, base_y + 0.15, 0.36) | bevel(vertical, 0.008),
+  b3(0.075, 0.012, 0.006, fol_x, fy - 0.05, gy + 0.02),
+  b3(0.055, 0.008, 0.006, fol_x - 0.008, fy - 0.085, gy + 0.02),
+])
+  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+
+# 固定压紧板与活动压紧板：厚板倒角，运行时按节点颜色整体改色。
+body = ([
+  b3(0.07 * w, fh, 0.8 * d, head_x, fy, 0) | bevel(vertical, 0.022),
+  b3(0.05 * w, fh, 0.8 * d, fol_x, fy, 0) | bevel(vertical, 0.018),
+])
+  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+
+# 板片束：不锈钢片与密封垫交替排列。
+trim = [(b3(pt, ph, pd, p0 + pstep * i, fy, 0)) for i in range(1, 13, 2)]
+  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+
+# 板片、上下导杆、拉紧螺栓、水接口法兰、吊环、地脚螺栓、表壳和铭牌。
+steel = ([
+  vx(0.02 * h, 0.86 * w, 0, rod_top, 0, segs=32),
+  vx(0.02 * h, 0.86 * w, 0, rod_bot, 0, segs=32),
+  vx(0.014 * h, 0.74 * w, 0, fy + tb_y, tb_z, segs=20),
+  vx(0.014 * h, 0.74 * w, 0, fy + tb_y, -tb_z, segs=20),
+  vx(0.014 * h, 0.74 * w, 0, fy - tb_y, tb_z, segs=20),
+  vx(0.014 * h, 0.74 * w, 0, fy - tb_y, -tb_z, segs=20),
+  vx(0.06 * h, 0.16, noz_x, fy + nz_y, nz_z, segs=40),
+  vx(0.06 * h, 0.16, noz_x, fy + nz_y, -nz_z, segs=40),
+  vx(0.06 * h, 0.16, noz_x, fy - nz_y, nz_z, segs=40),
+  vx(0.06 * h, 0.16, noz_x, fy - nz_y, -nz_z, segs=40),
+  vx(0.09 * h, 0.03, fl_x, fy + nz_y, nz_z, segs=44),
+  vx(0.09 * h, 0.03, fl_x, fy + nz_y, -nz_z, segs=44),
+  vx(0.09 * h, 0.03, fl_x, fy - nz_y, nz_z, segs=44),
+  vx(0.09 * h, 0.03, fl_x, fy - nz_y, -nz_z, segs=44),
+  b3(0.03 * w, 0.03 * h, 0.06, head_x, ftop + 0.03, 0),
+  zring(0.05, 0.013, head_x, ftop + 0.09, 0, segs=28),
+  b3(0.045 * w, 0.1 * h, 0.012, fol_x, fy, gy + 0.012),
+  vz(0.06, 0.035, head_x, fy + nz_y, gy + 0.0175, segs=32),
+  vz(0.06, 0.035, head_x, fy - nz_y, gy + 0.0175, segs=32),
+  vx(0.11, 0.02, head_x + 0.09 * w, fy + nz_y, nz_z, segs=40),
+  vx(0.11, 0.02, head_x + 0.09 * w, fy + nz_y, -nz_z, segs=40),
+  vx(0.11, 0.02, head_x + 0.09 * w, fy - nz_y, nz_z, segs=40),
+  vx(0.11, 0.02, head_x + 0.09 * w, fy - nz_y, -nz_z, segs=40),
+]
+  + [b3(pt, ph, pd, p0 + pstep * i, fy, 0) for i in range(0, 13, 2)]
+  + [vy(0.03, 0.03, 0.4 * w, base_y + 0.045 * h, 0.36 * d, segs=6),
+     vy(0.03, 0.03, -0.4 * w, base_y + 0.045 * h, 0.36 * d, segs=6),
+     vy(0.03, 0.03, 0.4 * w, base_y + 0.045 * h, -0.36 * d, segs=6),
+     vy(0.03, 0.03, -0.4 * w, base_y + 0.045 * h, -0.36 * d, segs=6)])
+  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+
+# 拉紧螺栓螺母、法兰螺栓和压力表圈。
+accent = ([
+  vx(0.048, 0.04, fol_x - 0.05 * w, fy + tb_y, tb_z, segs=6),
+  vx(0.048, 0.04, fol_x - 0.05 * w, fy + tb_y, -tb_z, segs=6),
+  vx(0.048, 0.04, fol_x - 0.05 * w, fy - tb_y, tb_z, segs=6),
+  vx(0.048, 0.04, fol_x - 0.05 * w, fy - tb_y, -tb_z, segs=6),
+  vx(0.048, 0.04, head_x + 0.06 * w, fy + tb_y, tb_z, segs=6),
+  vx(0.048, 0.04, head_x + 0.06 * w, fy + tb_y, -tb_z, segs=6),
+  vx(0.048, 0.04, head_x + 0.06 * w, fy - tb_y, tb_z, segs=6),
+  vx(0.048, 0.04, head_x + 0.06 * w, fy - tb_y, -tb_z, segs=6),
+  zring(0.058, 0.008, head_x, fy + nz_y, gy + 0.02, segs=24),
+  zring(0.058, 0.008, head_x, fy - nz_y, gy + 0.02, segs=24),
+  vz(0.05, 0.016, 0.80, -0.60, 0.552, segs=24),
+]
+  + [vx(0.014, 0.045, fl_x + 0.02, fy + nz_y + 0.115 * cos(2 * pi * i / 6), nz_z + 0.115 * sin(2 * pi * i / 6), segs=6) for i in range(6)]
+  + [vx(0.014, 0.045, fl_x + 0.02, fy + nz_y + 0.115 * cos(2 * pi * i / 6), -nz_z + 0.115 * sin(2 * pi * i / 6), segs=6) for i in range(6)]
+  + [vx(0.014, 0.045, fl_x + 0.02, fy - nz_y + 0.115 * cos(2 * pi * i / 6), nz_z + 0.115 * sin(2 * pi * i / 6), segs=6) for i in range(6)]
+  + [vx(0.014, 0.045, fl_x + 0.02, fy - nz_y + 0.115 * cos(2 * pi * i / 6), -nz_z + 0.115 * sin(2 * pi * i / 6), segs=6) for i in range(6)])
+  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+
+# 表管与排污管。
+copper = ([
+  vy(0.012, 0.08, head_x, fy + nz_y - 0.07, gy + 0.012),
+  vy(0.012, 0.08, head_x, fy - nz_y - 0.07, gy + 0.012),
+  vy(0.016, 0.14, 0.80, -0.62, 0.40),
+  vz(0.016, 0.16, 0.80, -0.60, 0.46),
+])
+  | mat("copper", color=(0.78, 0.47, 0.26), metallic=0.55, roughness=0.3)
+
+# 压紧板密封垫、水接口垫片和拉紧螺栓垫圈。
+rubber = ([
+  b3(0.016, 0.94 * ph, 0.94 * pd, 0.776, fy, 0),
+  b3(0.016, 0.94 * ph, 0.94 * pd, -0.648, fy, 0),
+  vx(0.075 * h, 0.012, fl_x - 0.045, fy + nz_y, nz_z, segs=40),
+  vx(0.075 * h, 0.012, fl_x - 0.045, fy + nz_y, -nz_z, segs=40),
+  vx(0.075 * h, 0.012, fl_x - 0.045, fy - nz_y, nz_z, segs=40),
+  vx(0.075 * h, 0.012, fl_x - 0.045, fy - nz_y, -nz_z, segs=40),
+])
+  | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
+
+# 压力表玻璃。
+glass = ([
+  vz(0.052, 0.005, head_x, fy + nz_y, gy + 0.0445),
+  vz(0.052, 0.005, head_x, fy - nz_y, gy + 0.0445),
+])
+  | mat("glass", color=(0.75, 0.92, 0.95), alpha=0.35, metallic=0.0, roughness=0.08)
+
+# 压力表表盘。
+face = ([
+  vz(0.048, 0.006, head_x, fy + nz_y, gy + 0.038),
+  vz(0.048, 0.006, head_x, fy - nz_y, gy + 0.038),
+])
+  | mat("face", color=(0.82, 0.9, 0.9), metallic=0.0, roughness=0.4)
+
+# 压力表指针与排污阀手轮。
+led_red = ([
+  (b3(0.04, 0.006, 0.004, 0, 0, 0) | rot(0, 0, 35) | move(head_x, -gy - 0.038, fy + nz_y + 0.008)),
+  (b3(0.04, 0.006, 0.004, 0, 0, 0) | rot(0, 0, 35) | move(head_x, -gy - 0.038, fy - nz_y + 0.008)),
+])
+  | mat("led_red", color=(1.0, 0.24, 0.22), emissive=(1.0, 0.24, 0.22), emissive_strength=2.2)
+
+# 板片束上方警示牌。
+warning = b3(0.05 * w, 0.04 * h, 0.008, fol_x, fy + 0.15, gy + 0.006)
+  | mat("warning", color=(0.9, 0.72, 0.16), metallic=0.12, roughness=0.48)
+
+# 活动压紧板上的运行状态灯。
+led_green = vz(0.022, 0.018, fol_x, fy - 0.26, gy + 0.008)
+  | mat("led_green", color=(0.2, 0.95, 0.75), emissive=(0.2, 0.95, 0.75), emissive_strength=2.2)

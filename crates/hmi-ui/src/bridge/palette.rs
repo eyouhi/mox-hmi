@@ -26,6 +26,8 @@ fn add_2d_palette_node(
         "button" => (240.0, 72.0, "新按钮"),
         "page-link" => (220.0, 56.0, "页面跳转"),
         "pipe" => (260.0, 24.0, "新管线"),
+        "pump" => (160.0, 120.0, "水泵"),
+        "ahu" => (260.0, 180.0, "AHU"),
         "chiller" => (250.0, 160.0, "冷水机组"),
         "cooling-tower" => (170.0, 210.0, "冷却塔"),
         "heat-exchanger" => (220.0, 140.0, "板式换热器"),
@@ -33,6 +35,7 @@ fn add_2d_palette_node(
         "smoke-detector" => (96.0, 80.0, "烟感探测器"),
         "manual-call-point" => (88.0, 88.0, "手动报警按钮"),
         "fire-hydrant" => (100.0, 130.0, "消火栓"),
+        "valve" => (90.0, 80.0, "阀门"),
         "turnstile" => (150.0, 96.0, "闸机"),
         _ => (180.0, 120.0, "新设备"),
     };
@@ -96,6 +99,14 @@ fn add_2d_palette_node(
             thickness: 8.0,
             color: HexColor("#2d6d77".to_string()),
         },
+        "pump" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::Pump,
+            label: "P-01".to_string(),
+        },
+        "ahu" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::Ahu,
+            label: "AHU-01".to_string(),
+        },
         "chiller" => Widget2D::EquipmentSymbol {
             equipment: EquipmentKind::Chiller,
             label: "CH-01".to_string(),
@@ -123,6 +134,10 @@ fn add_2d_palette_node(
         "fire-hydrant" => Widget2D::EquipmentSymbol {
             equipment: EquipmentKind::FireHydrant,
             label: "FH-01".to_string(),
+        },
+        "valve" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::Valve,
+            label: "V-01".to_string(),
         },
         "turnstile" => Widget2D::EquipmentSymbol {
             equipment: EquipmentKind::Turnstile,
@@ -315,7 +330,9 @@ pub(super) fn next_2d_placement(
     let max_y = (CANVAS_HEIGHT - height).max(0.0);
     let start_x = (center[0] - width * 0.5).clamp(0.0, max_x);
     let start_y = (center[1] - height * 0.5).clamp(0.0, max_y);
-    for step in 0..=400 {
+    // 半径按 28·√step 增长：1200 步约 970 px，足以覆盖整张画布（对角线一半约 918 px）。
+    // 只搜中心附近时，节点密集的页面找不到空位，会把新图元放回中心并压住已有节点。
+    for step in 0..=1_200 {
         let angle = step as f32 * 2.399_963_2;
         let radius = if step == 0 {
             0.0
@@ -340,9 +357,18 @@ pub(super) fn next_2d_placement(
     }
 }
 
+/// 铺满画布的背景节点不算障碍物：画布内的任何候选位置都会与它重叠，
+/// 摆放算法会因此找不到空位，把每个新图元都放回画面中心。
+fn covers_canvas(node: &UiNode) -> bool {
+    node.rect.x <= 0.0
+        && node.rect.y <= 0.0
+        && node.rect.right() >= CANVAS_WIDTH
+        && node.rect.bottom() >= CANVAS_HEIGHT
+}
+
 pub(super) fn overlaps_nodes_2d(candidate: Rect, nodes: &[UiNode]) -> bool {
     nodes.iter().any(|node| {
-        if !node.visible {
+        if !node.visible || covers_canvas(node) {
             return false;
         }
         let other = node.rect;

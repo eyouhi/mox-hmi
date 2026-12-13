@@ -349,7 +349,8 @@ mod tests {
         shutdown_for_tests,
     };
     use hmi_core::{
-        DeviceModel, DeviceNode, FIRST_STATION_PAGE_ID, HexColor, Rect, UiNode, Widget2D, bas_demo,
+        BackdropStyle, DeviceModel, DeviceNode, FIRST_STATION_PAGE_ID, HexColor, Rect,
+        STATION_PAGE_COUNT, UiNode, Widget2D, bas_demo,
     };
 
     #[test]
@@ -374,7 +375,8 @@ mod tests {
                 .iter()
                 .any(|screen| screen.id() == "screen.station.hvac_major.3d")
         );
-        assert_eq!(project.screens.len(), 38);
+        // 两张旧演示画面 + 每个专业页面的 2D/3D 两张。
+        assert_eq!(project.screens.len(), 2 + STATION_PAGE_COUNT * 2);
 
         let (_, changed_again) = upgrade_legacy_station_project(project);
         assert!(!changed_again);
@@ -428,6 +430,27 @@ mod tests {
         }
     }
 
+    fn backdrop(id: &str) -> UiNode {
+        UiNode {
+            id: id.to_string(),
+            name: "画面背景".to_string(),
+            rect: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1600.0,
+                height: 900.0,
+            },
+            rotation_deg: 0.0,
+            z: 0,
+            visible: true,
+            locked: true,
+            widget: Widget2D::Backdrop {
+                style: BackdropStyle::TechnicalGrid,
+            },
+            bindings: Vec::new(),
+        }
+    }
+
     fn ahu(id: &str, x: f32, z: f32) -> DeviceNode {
         DeviceNode {
             id: id.to_string(),
@@ -466,6 +489,35 @@ mod tests {
     }
 
     #[test]
+    fn new_2d_nodes_stagger_around_full_canvas_backgrounds() {
+        let full_canvas_panel = UiNode {
+            rect: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1600.0,
+                height: 900.0,
+            },
+            ..panel("node.bg", 0.0, 0.0)
+        };
+        for background in [backdrop("node.screen.backdrop.1"), full_canvas_panel] {
+            let mut nodes = vec![background];
+            for index in 1..6 {
+                let placement = next_2d_placement(&nodes, [800.0, 450.0], 160.0, 120.0);
+                assert!(
+                    !overlaps_nodes_2d(placement, &nodes),
+                    "new symbol {index} overlaps: {placement:?}"
+                );
+                assert!(placement.right() <= 1600.0);
+                assert!(placement.bottom() <= 900.0);
+                nodes.push(UiNode {
+                    rect: placement,
+                    ..panel(&format!("node.pump.{index}"), 0.0, 0.0)
+                });
+            }
+        }
+    }
+
+    #[test]
     fn new_3d_devices_clear_existing_footprints() {
         let model = DeviceModel::Ahu {
             size: [4.0, 2.8, 2.2],
@@ -498,6 +550,9 @@ mod tests {
     #[test]
     fn palettes_include_complex_equipment() {
         for kind in [
+            "ahu",
+            "pump",
+            "valve",
             "chiller",
             "cooling-tower",
             "heat-exchanger",

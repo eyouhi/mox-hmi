@@ -839,7 +839,7 @@ fn device_screen_bounds(
     (projected > 0).then_some(ScreenRect { min, max })
 }
 
-fn device_local_bounds(model: &DeviceModel) -> (Vec3, Vec3) {
+pub(crate) fn device_local_bounds(model: &DeviceModel) -> (Vec3, Vec3) {
     match model {
         DeviceModel::Ahu { size, .. }
         | DeviceModel::Fan { size, .. }

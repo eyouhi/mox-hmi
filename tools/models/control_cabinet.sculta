@@ -1,0 +1,111 @@
+# 控制柜 —— MOX HMI 3D 设备模型
+# 坐标：X 向右，Z 向上，-Y 为正面（柜门一侧，导出后对应 Bevy +Z）。单位：米。
+# 原点与程序化模型一致：柜体几何中心；默认尺寸 [宽, 高, 深] = [1.4, 2.0, 0.9]。
+# 材质 body 的柜体在运行时按节点颜色整体改色。
+
+w = 1.4
+h = 2.0
+d = 0.9
+
+front = 0.39 * d         # 柜体前表面
+side = 0.43 * w          # 柜体半宽
+body_h = 0.84 * h        # 柜体高
+base_z = -0.46 * h       # 底座中心高
+cap_z = 0.44 * h         # 顶盖中心高
+door_z = front + 0.0125  # 门板平面
+door_w = 0.40 * w        # 门板宽
+door_h = 0.78 * h        # 门板高
+dx = 0.205 * w           # 门板中心 X
+scr_z = 0.23 * h         # 触摸屏中心高
+scr_w = 0.30 * w
+scr_h = 0.17 * h
+led_z = 0.09 * h         # 指示灯高度
+led_x = 0.10 * w         # 指示灯间距
+est_x = 0.28 * w         # 急停 X
+sgn_z = -0.14 * h        # 标牌高度
+bc_x = 0.30 * w          # 顶部信号灯 X
+
+# 柜体：立面折边壳体。
+body = box(side * 2, front * 2, body_h)
+  | bevel(vertical, 0.02, segs=2)
+  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+
+# 底座、角柱、门缝与门板压条、屏框、背面风扇壳、顶部桥架与踏步。
+dark = (
+  [box(0.9 * w, 0.84 * d, 0.08 * h, at=(0, 0, base_z))]
+  + [box(0.03, 0.03, body_h, at=(sx * side, sy * front, 0)) for (sx, sy) in [(1, 1), (1, -1), (-1, 1), (-1, -1)]]
+  + [box(0.012, 0.02, door_h - 0.02, at=(0, -door_z, 0))]
+  + [box(0.012, 0.014, door_h - 0.1, at=(cx + sx * (door_w / 2 - 0.032), -door_z - 0.012, 0)) for (cx, sx) in [(-dx, -1), (-dx, 1), (dx, -1), (dx, 1)]]
+  + [box(door_w - 0.1, 0.014, 0.012, at=(cx, -door_z - 0.012, sz * (door_h / 2 - 0.032))) for (cx, sz) in [(-dx, -1), (-dx, 1), (dx, -1), (dx, 1)]]
+  + [box(scr_w, 0.03, scr_h, at=(0, -door_z - 0.02, scr_z))]
+  + [cyl(0.08 * h, 0.02, segs=32, axis=y, at=(0.12 * w, front + 0.01, 0.2 * h))]
+  + [box(0.025, 0.76 * d, 0.05, at=(-0.22 * w + 0.2 * w * i, 0, 0.485 * h)) for i in range(2)]
+  + [box(0.2 * w, 0.03, 0.02, at=(-0.12 * w, (1.5 - i) * 0.2 * d, 0.47 * h)) for i in range(4)]
+  + [box(0.016, 0.006, 0.05, at=(est_x, -0.3815 - 0.001, sgn_z + 0.012))]
+  + [box(0.016, 0.006, 0.014, at=(est_x, -0.3815 - 0.001, sgn_z - 0.03))]
+  + [box(0.11 * w, 0.008, 0.008, at=(-est_x, -0.3885, sgn_z + 0.012))]
+  + [box(0.075 * w, 0.008, 0.008, at=(-est_x, -0.3885, sgn_z - 0.014))])
+  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+
+# 顶盖（带滴水沿）与两扇柜门。
+trim = (
+  [box(0.92 * w, 0.84 * d, 0.04 * h, at=(0, 0, cap_z))]
+  + [box(door_w, 0.025, door_h, at=(sx * dx, -door_z, 0)) for sx in [-1, 1]])
+  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+
+# 拉手、合页、触摸屏按键、旋钮、指示灯座圈、铭牌、背面线管与风机护罩。
+steel = (
+  [box(0.06, 0.012, 0.26, at=(sx * 0.05 * w, -door_z - 0.006, -0.04 * h)) for sx in [-1, 1]]
+  + [box(0.03, 0.035, 0.22, at=(sx * 0.05 * w, -door_z - 0.03, -0.04 * h)) for sx in [-1, 1]]
+  + [cyl(0.015, 0.12, segs=20, at=((1 - 2 * (i % 2)) * (side + 0.0125), -door_z, (i // 2 - 1) * 0.3 * h)) for i in range(6)]
+  + [box(0.05, 0.012, 0.05, at=((1 - 2 * (i % 2)) * (side + 0.0125), -door_z + 0.012, (i // 2 - 1) * 0.3 * h)) for i in range(6)]
+  + [box(0.035 * w, 0.012, 0.016 * h, at=((i - 1.5) * 0.055 * w, -door_z - 0.04, 0.33)) for i in range(4)]
+  + [cyl(0.02 * h, 0.03, segs=24, axis=y, at=(-est_x, -door_z - 0.025, led_z))]
+  + [torus(0.018 * h, 0.004 * h, segs=32, rings=6) | rot(90, 0, 0) | move((i - 1) * led_x, -door_z - 0.018, led_z) for i in range(3)]
+  + [box(0.12 * w, 0.012, 0.05 * h, at=(-est_x, -door_z - 0.018, sgn_z))]
+  + [cyl(0.004, 0.012, at=(-est_x + (1 - 2 * (i % 2)) * 0.05, -door_z - 0.024, sgn_z + (1 - 2 * (i // 2)) * 0.017)) for i in range(4)]
+  + [cyl(0.028 * h, 0.02 * h, segs=24, at=(bc_x, 0, 0.47 * h))]
+  + [cyl(0.02 * w, 0.78 * h, segs=20, at=(sx, front + 0.012, -0.02 * h)) for sx in [-0.34 * w, -0.28 * w]]
+  + [torus(0.085 * h, 0.01 * h, segs=32, rings=6) | rot(90, 0, 0) | move(0.12 * w, front + 0.02, 0.2 * h)])
+  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+
+# 门板上下散热百叶、风机护网和门把手按钮。
+accent = (
+  [box(0.28 * w, 0.03, 0.012 * h) | rot(28.6, 0, 0) | move((1 - 2 * (i % 2)) * dx, -door_z - 0.02, 0.36 * h - ((i // 2) % 2) * 0.66 * h - (i // 4) * 0.022 * h) for i in range(16)]
+  + [box(0.18 * h, 0.012, 0.012) | rot(0, 90 * i, 0) | move(0.12 * w, front + 0.032, 0.2 * h) for i in range(2)]
+  + [sphere(0.015 * h, segs=20, rings=10) | move(0.12 * w, front + 0.032, 0.2 * h)]
+  + [cyl(0.018, 0.02, segs=20, axis=y, at=(sx * 0.05 * w, -door_z - 0.05, -0.1 * h)) for sx in [-1, 1]])
+  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+
+# 桥架上的电缆。
+rubber = [cyl(0.018, 0.8 * d, segs=20, axis=y, at=(-0.17 * w + 0.05 * w * i, 0, 0.49 * h)) for i in range(3)]
+  | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
+
+# 触摸屏显示屏。
+screen = box(0.24 * w, 0.012, 0.11 * h, at=(0, -door_z - 0.04, 0.245 * h))
+  | mat("screen", color=(0.12, 0.78, 0.72), emissive=(0.12, 0.78, 0.72), emissive_strength=1.6)
+
+# 三色指示灯与顶部信号灯。
+led_green = cyl(0.016 * h, 0.025, segs=24, axis=y, at=(-led_x, -door_z - 0.02, led_z))
+  | mat("led_green", color=(0.2, 0.95, 0.75), emissive=(0.2, 0.95, 0.75), emissive_strength=2.2)
+
+led_amber = (
+  [cyl(0.016 * h, 0.025, segs=24, axis=y, at=(0, -door_z - 0.02, led_z))]
+  + [cyl(0.022 * h, 0.05 * h, segs=24, at=(bc_x, 0, 0.505 * h))]
+  + [cyl(0.026 * h, 0.012 * h, segs=24, at=(bc_x, 0, 0.49 * h))])
+  | mat("led_amber", color=(0.98, 0.7, 0.2), emissive=(0.98, 0.7, 0.2), emissive_strength=2.2)
+
+led_blue = cyl(0.016 * h, 0.025, segs=24, axis=y, at=(led_x, -door_z - 0.02, led_z))
+  | mat("led_blue", color=(0.3, 0.75, 1.0), emissive=(0.3, 0.75, 1.0), emissive_strength=2.2)
+
+# 急停按钮头：按钮帽加收口锥面。
+led_red = (
+  [cyl(0.022 * h, 0.032, segs=28, axis=y, at=(est_x, -door_z - 0.04, led_z))]
+  + [cone(0.022 * h, 0.015 * h, 0.014, segs=28) | rot(90, 0, 0) | move(est_x, -door_z - 0.062, led_z)])
+  | mat("led_red", color=(1.0, 0.24, 0.22), emissive=(1.0, 0.24, 0.22), emissive_strength=2.2)
+
+# 急停底座与警示牌。
+warning = (
+  [cyl(0.03 * h, 0.015, segs=28, axis=y, at=(est_x, -door_z - 0.024, led_z))]
+  + [box(0.1 * w, 0.01, 0.07 * h, at=(est_x, -door_z - 0.018, sgn_z))])
+  | mat("warning", color=(0.9, 0.72, 0.16), metallic=0.12, roughness=0.48)

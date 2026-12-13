@@ -1,0 +1,100 @@
+# 手轮闸阀 —— MOX HMI 3D 设备模型
+# 坐标：X 沿管轴向右，Z 向上，-Y 为正面（导出后对应 Bevy +Z）。单位：米。
+# 原点与程序化模型一致：阀体中心 / 管轴交点；默认尺寸 s = 0.7。
+# 命名约定：progress_y 为随开度绕 Bevy Y 轴转动的手轮，pivot 落在阀杆轴线上。
+
+s = 0.7
+
+nx = 0.60 * s            # 颈部中心 X
+fx = 0.90 * s            # 法兰平面 X
+bz = 0.27 * s            # 阀盖盘中心高度
+cz = 0.39 * s            # 阀盖锥体中心高度
+gz = 0.32 * s            # 填料压盖高度
+yz = 0.62 * s            # 支架立柱中心高度
+tz = 0.78 * s            # 支架顶板高度
+mz = 0.72 * s            # 阀杆中心高度
+wz = s                   # 手轮中心高度
+
+body = [
+  cyl(0.26 * s, 0.72 * s, segs=40, axis=x),
+  sphere(0.33 * s, segs=40, rings=24),
+  torus(0.2 * s, 0.016 * s, segs=40, rings=8) | move(0, 0, 0.262 * s),
+]
+  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+
+# 两端颈部与阀盖锥体。
+neck = (
+  [cyl(0.16 * s, 0.5 * s, segs=32, axis=x, at=(nx, 0, 0)), cyl(0.16 * s, 0.5 * s, segs=32, axis=x, at=(-nx, 0, 0))]
+  + [cone(0.2 * s, 0.11 * s, 0.2 * s, segs=40) | move(0, 0, cz)]
+  + [cyl(0.1 * s, 0.03 * s, segs=32, at=(0, 0, 0.2 * s))])
+  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+
+# 法兰盘与密封凸面。运行时均匀缩放。
+flange_neg = [
+  cyl(0.28 * s, 0.07 * s, segs=40, axis=x, at=(-fx, 0, 0)),
+  cyl(0.205 * s, 0.014 * s, segs=40, axis=x, at=(-fx - 0.032 * s, 0, 0)),
+]
+  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+
+flange_pos = [
+  cyl(0.28 * s, 0.07 * s, segs=40, axis=x, at=(fx, 0, 0)),
+  cyl(0.205 * s, 0.014 * s, segs=40, axis=x, at=(fx + 0.032 * s, 0, 0)),
+]
+  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+
+# 法兰螺栓：垫圈、螺母与露出的螺柱头。
+flange_neg_1 = (
+  [cyl(0.019 * s, 0.008 * s, axis=x, at=(-fx - 0.04 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)]
+  + [cyl(0.015 * s, 0.03 * s, segs=6, axis=x, at=(-fx - 0.052 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)]
+  + [cyl(0.015 * s, 0.03 * s, segs=6, axis=x, at=(-fx + 0.042 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)])
+  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+
+flange_pos_1 = (
+  [cyl(0.019 * s, 0.008 * s, axis=x, at=(fx + 0.04 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)]
+  + [cyl(0.015 * s, 0.03 * s, segs=6, axis=x, at=(fx + 0.052 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)]
+  + [cyl(0.015 * s, 0.03 * s, segs=6, axis=x, at=(fx - 0.042 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)])
+  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+
+# 阀盖盘、填料压盖、支架立柱、顶板、开度标尺和铭牌。
+bonnet = (
+  [cyl(0.24 * s, 0.045 * s, segs=40, at=(0, 0, bz))]
+  + [cyl(0.06 * s, 0.05 * s, segs=6, at=(0, 0, gz + 0.14 * s))]
+  + [cyl(0.025 * s, 0.3 * s, segs=24, at=(0.09 * s, 0, yz)), cyl(0.025 * s, 0.3 * s, segs=24, at=(-0.09 * s, 0, yz))]
+  + [box(0.26 * s, 0.11 * s, 0.045 * s, at=(0, 0, tz))]
+  + [box(0.05 * s, 0.01, 0.2 * s, at=(0.09 * s, -0.03 * s, yz))]
+  + [box(0.24 * s, 0.012, 0.1 * s, at=(0, -0.335 * s, -0.02 * s))]
+  + [cyl(0.014 * s, 0.016, segs=6, axis=y, at=(0.095 * s, -0.345 * s, -0.05 * s)), cyl(0.014 * s, 0.016, segs=6, axis=y, at=(-0.095 * s, -0.345 * s, -0.05 * s))])
+  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+
+# 阀盖螺栓圈、阀杆与排污口压盖。
+accent = (
+  [cyl(0.022 * s, 0.07 * s, segs=6, at=(0.2 * s * sin(2 * pi * i / 6), 0.2 * s * cos(2 * pi * i / 6), bz)) for i in range(6)]
+  + [cyl(0.035 * s, 0.56 * s, segs=32, at=(0, 0, mz))]
+  + [cyl(0.09 * s, 0.03 * s, segs=32, at=(0, 0, -0.46 * s))])
+  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+
+# 开度指示标记。
+marker = box(0.07 * s, 0.014, 0.02 * s, at=(0.09 * s, -0.045 * s, 0.66 * s))
+  | mat("led_red", color=(1.0, 0.24, 0.22), emissive=(1.0, 0.24, 0.22), emissive_strength=2.2)
+
+# 铭牌刻线。
+dark = (
+  [box(0.16 * s, 0.008, 0.014 * s, at=(0, -0.343 * s, -0.005 * s))]
+  + [box(0.1 * s, 0.008, 0.012 * s, at=(0, -0.343 * s, -0.035 * s))])
+  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+
+# 底部排污接管。
+drain = cyl(0.05 * s, 0.14 * s, segs=32, at=(0, 0, -0.38 * s))
+  | mat("copper", color=(0.78, 0.47, 0.26), metallic=0.55, roughness=0.3)
+
+# 手轮：轮缘、内圈、五根辐条和轮毂，绕 Z（Bevy Y）回转对称，pivot 在阀杆轴线上。
+progress_y = (
+  [torus(0.29 * s, 0.04 * s, segs=48, rings=12)]
+  + [torus(0.135 * s, 0.015 * s, segs=40, rings=8)]
+  + [box(0.6 * s, 0.035 * s, 0.025 * s) | rot(0, 0, 72 * i) for i in range(5)]
+  + [cyl(0.09 * s, 0.08 * s, segs=32)]
+  + [torus(0.062 * s, 0.008 * s, segs=32, rings=6) | move(0, 0, 0.042 * s)]
+  + [cyl(0.032 * s, 0.05 * s, segs=24, at=(0, 0, 0.055 * s))])
+  | move(0, 0, wz)
+  | pivot((0, 0, wz))
+  | mat("blade", color=(0.2, 0.62, 0.64), metallic=0.55, roughness=0.3)
