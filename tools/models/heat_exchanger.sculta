@@ -25,9 +25,9 @@ head_x = 0.36 * w
 fol_x = -0.30 * w
 ph = 0.6 * h
 pd = 0.66 * d
-pt = 0.036 * w
+pt = 0.014 * w             # 单张板片厚度；25 张板片形成更接近实物的致密板束
 p0 = -0.624
-pstep = 0.114
+pstep = 0.057
 gy = d * 0.4
 noz_x = head_x + 0.035 * w + 0.05 * h
 fl_x = noz_x + 0.08
@@ -54,18 +54,18 @@ dark = ([
   b3(0.075, 0.012, 0.006, fol_x, fy - 0.05, gy + 0.02),
   b3(0.055, 0.008, 0.006, fol_x - 0.008, fy - 0.085, gy + 0.02),
 ])
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 # 固定压紧板与活动压紧板：厚板倒角，运行时按节点颜色整体改色。
 body = ([
   b3(0.07 * w, fh, 0.8 * d, head_x, fy, 0) | bevel(vertical, 0.022),
   b3(0.05 * w, fh, 0.8 * d, fol_x, fy, 0) | bevel(vertical, 0.018),
 ])
-  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+  | mat("body", color=(0.17, 0.36, 0.4), metallic=0.22, roughness=0.34)
 
 # 板片束：不锈钢片与密封垫交替排列。
-trim = [(b3(pt, ph, pd, p0 + pstep * i, fy, 0)) for i in range(1, 13, 2)]
-  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+trim = [(b3(pt, ph, pd, p0 + pstep * i, fy, 0)) for i in range(1, 25, 2)]
+  | mat("trim", color=(0.07, 0.21, 0.25), metallic=0.34, roughness=0.36)
 
 # 板片、上下导杆、拉紧螺栓、水接口法兰、吊环、地脚螺栓、表壳和铭牌。
 steel = ([
@@ -93,12 +93,12 @@ steel = ([
   vx(0.11, 0.02, head_x + 0.09 * w, fy - nz_y, nz_z, segs=40),
   vx(0.11, 0.02, head_x + 0.09 * w, fy - nz_y, -nz_z, segs=40),
 ]
-  + [b3(pt, ph, pd, p0 + pstep * i, fy, 0) for i in range(0, 13, 2)]
+  + [b3(pt, ph, pd, p0 + pstep * i, fy, 0) for i in range(0, 25, 2)]
   + [vy(0.03, 0.03, 0.4 * w, base_y + 0.045 * h, 0.36 * d, segs=6),
      vy(0.03, 0.03, -0.4 * w, base_y + 0.045 * h, 0.36 * d, segs=6),
      vy(0.03, 0.03, 0.4 * w, base_y + 0.045 * h, -0.36 * d, segs=6),
      vy(0.03, 0.03, -0.4 * w, base_y + 0.045 * h, -0.36 * d, segs=6)])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 拉紧螺栓螺母、法兰螺栓和压力表圈。
 accent = ([
@@ -117,8 +117,9 @@ accent = ([
   + [vx(0.014, 0.045, fl_x + 0.02, fy + nz_y + 0.115 * cos(2 * pi * i / 6), nz_z + 0.115 * sin(2 * pi * i / 6), segs=6) for i in range(6)]
   + [vx(0.014, 0.045, fl_x + 0.02, fy + nz_y + 0.115 * cos(2 * pi * i / 6), -nz_z + 0.115 * sin(2 * pi * i / 6), segs=6) for i in range(6)]
   + [vx(0.014, 0.045, fl_x + 0.02, fy - nz_y + 0.115 * cos(2 * pi * i / 6), nz_z + 0.115 * sin(2 * pi * i / 6), segs=6) for i in range(6)]
-  + [vx(0.014, 0.045, fl_x + 0.02, fy - nz_y + 0.115 * cos(2 * pi * i / 6), -nz_z + 0.115 * sin(2 * pi * i / 6), segs=6) for i in range(6)])
-  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+  + [vx(0.014, 0.045, fl_x + 0.02, fy - nz_y + 0.115 * cos(2 * pi * i / 6), -nz_z + 0.115 * sin(2 * pi * i / 6), segs=6) for i in range(6)]
+  + [vx(0.016, 0.035, fol_x - 0.055 + (i // 8) * (head_x + 0.06 * w - fol_x + 0.055), fy + 0.275 * h * cos(2 * pi * (i % 8) / 8), 0.31 * d * sin(2 * pi * (i % 8) / 8), segs=6) for i in range(16)])
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
 
 # 表管与排污管。
 copper = ([
@@ -127,7 +128,7 @@ copper = ([
   vy(0.016, 0.14, 0.80, -0.62, 0.40),
   vz(0.016, 0.16, 0.80, -0.60, 0.46),
 ])
-  | mat("copper", color=(0.78, 0.47, 0.26), metallic=0.55, roughness=0.3)
+  | mat("copper", color=(0.82, 0.49, 0.28), metallic=0.8, roughness=0.22)
 
 # 压紧板密封垫、水接口垫片和拉紧螺栓垫圈。
 rubber = ([
@@ -145,7 +146,7 @@ glass = ([
   vz(0.052, 0.005, head_x, fy + nz_y, gy + 0.0445),
   vz(0.052, 0.005, head_x, fy - nz_y, gy + 0.0445),
 ])
-  | mat("glass", color=(0.75, 0.92, 0.95), alpha=0.35, metallic=0.0, roughness=0.08)
+  | mat("glass", color=(0.62, 0.88, 0.94), alpha=0.28, metallic=0.0, roughness=0.045, transmission=0.55)
 
 # 压力表表盘。
 face = ([
@@ -161,9 +162,10 @@ led_red = ([
 ])
   | mat("led_red", color=(1.0, 0.24, 0.22), emissive=(1.0, 0.24, 0.22), emissive_strength=2.2)
 
-# 板片束上方警示牌。
-warning = b3(0.05 * w, 0.04 * h, 0.008, fol_x, fy + 0.15, gy + 0.006)
-  | mat("warning", color=(0.9, 0.72, 0.16), metallic=0.12, roughness=0.48)
+# 板片束上方警示牌和活动压紧板前缘的黄色防夹条。
+warning = ([b3(0.05 * w, 0.04 * h, 0.008, fol_x, fy + 0.15, gy + 0.006)]
+  + [b3(0.018 * w, 0.52 * fh, 0.010, fol_x - 0.038, fy, gy + 0.010)])
+  | mat("warning", color=(0.96, 0.69, 0.16), metallic=0.25, roughness=0.34)
 
 # 活动压紧板上的运行状态灯。
 led_green = vz(0.022, 0.018, fol_x, fy - 0.26, gy + 0.008)

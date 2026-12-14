@@ -19,7 +19,7 @@ deck = bz + 0.065        # 底座台面
 rx = 0.48 * w            # 冷却风扇 X
 
 # 底座：底板、纵横梁、泵脚、电机垫座、底脚和轴承箱支脚。
-dark = [
+dark = ([
   box(0.92 * w, 0.72 * d, 0.04, at=(0, 0, bz - 0.04)),
   box(0.92 * w, 0.05, 0.10, at=(0, 0.36 * d - 0.025, bz + 0.01)),
   box(0.92 * w, 0.05, 0.10, at=(0, -0.36 * d + 0.025, bz + 0.01)),
@@ -32,7 +32,10 @@ dark = [
   box(ml * 0.72, 0.07, 0.10, at=(mx, -0.7 * mr, sz - mr + 0.03)),
   box(0.10, 0.05, sz - 0.08 - deck, at=(-0.09 * w, 0, (deck + sz - 0.08) / 2)),
 ]
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  + [box(0.055, 0.74 * d, 0.070, at=(-0.36 * w + 0.36 * w * i, 0, bz - 0.005)) for i in range(3)]
+  + [box(0.16 * w, 0.34 * d, 0.020, at=(vx, 0, deck - 0.008))]
+  + [cyl(0.020, 0.030, segs=6, at=(vx + sx * 0.075, sy * 0.135, deck + 0.010)) for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]])
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 # 蜗壳、吸入颈部、排出管和变径。
 body = [
@@ -43,10 +46,10 @@ body = [
   cyl(0.11 * h, 0.58 * h - (sz + vr - 0.026), at=(vx, 0, (0.58 * h + sz + vr - 0.026) / 2)),
   cone(0.19, 0.11 * h, 0.09, segs=32) | move(vx, 0, sz + vr + 0.02),
 ]
-  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+  | mat("body", color=(0.17, 0.36, 0.4), metallic=0.22, roughness=0.34)
 
 # 台面、吸入短管、后盖、轴承箱、定子铁芯和接线盒盖。
-trim = [
+trim = ([
   box(0.90 * w, 0.70 * d, 0.02, at=(0, 0, bz + 0.055)),
   cyl(0.13 * h, 0.42, axis=y, at=(vx, -0.63, sz)),
   cyl(0.76 * vr, 0.05, axis=x, at=(vx + vt / 2 + 0.02, 0, sz)),
@@ -54,7 +57,10 @@ trim = [
   cyl(mr, ml - 0.10, axis=x, at=(mx, 0, sz)),
   box(0.15, 0.18, 0.012, at=(mx, 0, sz + mr + 0.1065)),
 ]
-  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+  + [box(0.024, 0.045, 0.66 * h, at=(vx + vt / 2 + 0.025, 0, sz)) | rot(30 * i, 0, 0) for i in range(12)]
+  + [cyl(0.070, 0.035, axis=x, at=(-0.09 * w - 0.045, 0, sz))]
+  + [cyl(0.022, 0.026, segs=16, axis=y, at=(-0.09 * w, -0.10 * h - 0.006, sz - 0.075))])
+  | mat("trim", color=(0.07, 0.21, 0.25), metallic=0.34, roughness=0.36)
 
 # 电机端盖、散热筋、接线盒、风罩和铭牌刻线。
 dark_motor = ([
@@ -77,7 +83,7 @@ dark_motor = ([
       | cut(cyl(0.04, 0.05, axis=x), at=[(mx + ml / 2 + 0.136, 0.14 * cos(2 * pi * i / 6), sz + 0.14 * sin(2 * pi * i / 6)) for i in range(6)])
       | cut(cyl(0.045, 0.05, axis=x, at=(mx + ml / 2 + 0.136, 0, sz))),
   ])
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 # 法兰、轴、联轴器、吊环、铭牌、螺栓和仪表壳。
 steel = ([
@@ -97,26 +103,37 @@ steel = ([
   + [cyl(0.034, 0.012, at=(x, y, deck + 0.006)) for (x, y) in [(-0.40 * w, -0.30 * d), (0, -0.30 * d), (0.40 * w, -0.30 * d), (-0.40 * w, 0.30 * d), (0, 0.30 * d), (0.40 * w, 0.30 * d)]]
   + [cyl(0.022, 0.03, segs=6, at=(x, y, deck + 0.025)) for (x, y) in [(-0.40 * w, -0.30 * d), (0, -0.30 * d), (0.40 * w, -0.30 * d), (-0.40 * w, 0.30 * d), (0, 0.30 * d), (0.40 * w, 0.30 * d)]]
   + [cyl(0.02, 0.04, segs=6, axis=x, at=(vx + vt / 2 + 0.05, 0.62 * vr * cos(2 * pi * i / 8), sz + 0.62 * vr * sin(2 * pi * i / 8))) for i in range(8)]
-  + [cyl(0.008, 0.008, segs=6, at=(mx + sx * 0.062, sy * 0.077, sz + mr + 0.116)) for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  + [cyl(0.008, 0.008, segs=6, at=(mx + sx * 0.062, sy * 0.077, sz + mr + 0.116)) for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]]
+  + [cyl(0.015, 0.025, segs=6, axis=x, at=(mx - ml * 0.36, sy * (mr * 0.72), deck + 0.028)) for sy in [-1, 1]]
+  + [cyl(0.015, 0.025, segs=6, axis=x, at=(mx + ml * 0.36, sy * (mr * 0.72), deck + 0.028)) for sy in [-1, 1]]
+  + [cyl(0.012, 0.030, segs=6, axis=x, at=(-0.09 * w - 0.065, 0.060 * cos(2 * pi * i / 6), sz + 0.060 * sin(2 * pi * i / 6))) for i in range(6)])
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 法兰螺栓和后盖螺栓。
 accent = ([cyl(0.2 * h * 0.075, 0.075, segs=6, axis=y, at=(vx + 0.16 * h * cos(2 * pi * i / 6), -0.62 * d, sz + 0.16 * h * sin(2 * pi * i / 6))) for i in range(6)]
-  + [cyl(0.17 * h * 0.075, 0.068, segs=6, at=(vx + 0.136 * h * cos(2 * pi * i / 6), 0.136 * h * sin(2 * pi * i / 6), 0.58 * h)) for i in range(6)])
-  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+  + [cyl(0.17 * h * 0.075, 0.068, segs=6, at=(vx + 0.136 * h * cos(2 * pi * i / 6), 0.136 * h * sin(2 * pi * i / 6), 0.58 * h)) for i in range(6)]
+  + [cyl(0.016, 0.035, segs=6, axis=x, at=(vx + vt / 2 + 0.060, 0.82 * vr * cos(2 * pi * i / 12), sz + 0.82 * vr * sin(2 * pi * i / 12))) for i in range(12)]
+  + [cyl(0.014, 0.026, segs=6, axis=x, at=(vx - vt / 2 - 0.042, 0.70 * vr * cos(2 * pi * i / 10), sz + 0.70 * vr * sin(2 * pi * i / 10))) for i in range(10)])
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
 
 # 吸入软接、格兰头和电缆。
-rubber = [
+rubber = ([
   torus(0.155, 0.024, segs=32, rings=10) | rot(90, 0, 0) | move(vx, -0.47 * d, sz),
   torus(0.155, 0.024, segs=32, rings=10) | rot(90, 0, 0) | move(vx, -0.53 * d, sz),
   cyl(0.02, 0.04, axis=y, at=(mx + 0.12, -0.07 * d - 0.02, sz + mr + 0.03)),
   tube([(mx + 0.12, -0.07 * d - 0.04, sz + mr + 0.03), (mx + 0.12, -0.20, sz + mr + 0.03), (mx + 0.12, -0.275, 0.25), (mx + 0.12, -0.275, -0.25), (mx + 0.12, -0.30, deck + 0.02)], r=0.014),
 ]
+  + [box(0.18, 0.15, 0.035, at=(sx * 0.38 * w, sy * 0.28 * d, bz - 0.026)) | bevel(vertical, 0.006) for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]]
+  + [torus(0.090, 0.008, segs=28, rings=6) | rot(90, 0, 0) | move(vx, -0.60 * d, sz)]
+  + [torus(0.090, 0.008, segs=28, rings=6) | rot(90, 0, 0) | move(mx + 0.02, -0.10, sz + mr + 0.04)])
   | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
 
 # 压力表接头。
-copper = cyl(0.012, 0.10, axis=y, at=(vx, -0.11 * h - 0.045, 0.52))
-  | mat("copper", color=(0.78, 0.47, 0.26), metallic=0.55, roughness=0.3)
+copper = ([cyl(0.012, 0.10, axis=y, at=(vx, -0.11 * h - 0.045, 0.52))]
+  + [cyl(0.012, 0.16, axis=x, at=(vx + 0.08, -0.245, 0.52))]
+  + [cyl(0.022, 0.035, segs=6, at=(vx, 0, sz - vr - 0.052))]
+  + [cyl(0.012, 0.050, axis=x, at=(vx + 0.11, 0, sz - vr - 0.052))])
+  | mat("copper", color=(0.82, 0.49, 0.28), metallic=0.8, roughness=0.22)
 
 # 联轴器护罩：半圆筒壳、开槽和支腿。
 warning = ([
@@ -126,8 +143,10 @@ warning = ([
     | cut(box(0.3, 0.4, 0.3, at=(0.014, 0, sz - 0.15)))
     | cut(box(0.02, 0.4, 0.05), at=[(0.014 - 0.04, 0, sz + 0.10), (0.014, 0, sz + 0.10), (0.014 + 0.04, 0, sz + 0.10)]),
 ]
-  + [box(0.02, 0.012, sz - deck, at=(0.014 + sx * 0.06, sy * 0.144, (deck + sz) / 2)) for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]])
-  | mat("warning", color=(0.9, 0.72, 0.16), metallic=0.12, roughness=0.48)
+  + [box(0.02, 0.012, sz - deck, at=(0.014 + sx * 0.06, sy * 0.144, (deck + sz) / 2)) for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]]
+  + [box(0.16 * w, 0.020, 0.024, at=(-0.34 * w + 0.34 * w * i, -0.365 * d, bz - 0.026)) for i in range(3)]
+  + [box(0.026, 0.68 * d, 0.024, at=(sx * 0.465 * w, 0, bz - 0.026)) for sx in [-1, 1]])
+  | mat("warning", color=(0.96, 0.69, 0.16), metallic=0.25, roughness=0.34)
 
 # 压力表表盘、指针和玻璃。
 face = cyl(0.054, 0.006, axis=y, at=(vx, -0.2645, 0.52))
@@ -140,10 +159,12 @@ glass = [
   cyl(0.056, 0.004, axis=y, at=(vx, -0.2725, 0.52)),
   cyl(0.022, 0.014, axis=y, at=(-0.09 * w, -0.10 * h - 0.006, sz)),
 ]
-  | mat("glass", color=(0.75, 0.92, 0.95), alpha=0.35, metallic=0.0, roughness=0.08)
+  | mat("glass", color=(0.62, 0.88, 0.94), alpha=0.28, metallic=0.0, roughness=0.045, transmission=0.55)
 
 # 冷却风扇：轮毂加八片带扭角的叶片，绕 X 轴转动。
 rotor_x = ([cyl(0.045, 0.036, axis=x, at=(rx - 0.002, 0, sz))]
+  + [cyl(0.018, 0.060, axis=x, at=(rx - 0.012, 0, sz))]
+  + [cyl(0.012, 0.018, segs=6, axis=x, at=(rx - 0.024, 0.030 * cos(2 * pi * i / 6), sz + 0.030 * sin(2 * pi * i / 6))) for i in range(6)]
   + [box(0.012, 0.07, 0.165, at=(0, 0, 0.1275)) | rot(0, 0, 28) | rot(360 * i / 8, 0, 0) | move(rx, 0, sz) for i in range(8)])
   | pivot((rx, 0, sz))
-  | mat("blade", color=(0.2, 0.62, 0.64), metallic=0.55, roughness=0.3)
+  | mat("blade", color=(0.22, 0.68, 0.7), metallic=0.7, roughness=0.22)

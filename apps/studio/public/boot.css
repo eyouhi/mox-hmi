@@ -8,7 +8,7 @@
 
 :root {
   color-scheme: dark;
-  background: #050b0f;
+  background: #05090d;
   font-family: "Noto Serif CJK SC", "Noto Serif SC", "Songti SC", "PingFang SC", serif;
 }
 
@@ -16,8 +16,8 @@ html,
 body {
   min-height: 100%;
   margin: 0;
-  background: #050b0f;
-  color: #e8f2f4;
+  background: #05090d;
+  color: #edf5f3;
 }
 
 #main {
@@ -32,8 +32,9 @@ body {
   place-items: center;
   padding: 1.5rem;
   background:
-    radial-gradient(circle at 50% 42%, rgba(29, 78, 87, 0.24), transparent 38%),
-    #050b0f;
+    radial-gradient(circle at 50% 42%, rgba(55, 151, 169, 0.22), transparent 38%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.014), transparent 12rem),
+    #05090d;
 }
 
 #main:not(:empty) ~ #boot-shell {
@@ -47,10 +48,12 @@ body {
   gap: 0.875rem;
   max-width: 28rem;
   padding: 1rem 1.125rem;
-  border: 1px solid #29434e;
-  border-radius: 0.5rem;
-  background: #0c171e;
-  box-shadow: 0 1.125rem 3rem rgba(0, 0, 0, 0.36);
+  border: 1px solid #2c505c;
+  border-radius: 0.625rem;
+  background: linear-gradient(180deg, #10212a, #09151b);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.04),
+    0 1.25rem 3.5rem rgba(0, 0, 0, 0.44);
 }
 
 .boot-mark {
@@ -59,10 +62,10 @@ body {
   width: 2.375rem;
   height: 2.375rem;
   flex: 0 0 auto;
-  border: 1px solid rgba(55, 230, 212, 0.48);
-  border-radius: 0.4375rem;
-  background: #0d292c;
-  color: #37e6d4;
+  border: 1px solid rgba(89, 230, 209, 0.56);
+  border-radius: 0.6875rem;
+  background: linear-gradient(145deg, rgba(35, 109, 113, 0.78), rgba(8, 32, 39, 0.92));
+  color: #d8fff8;
   font: 800 1.25rem/1 "SFMono-Regular", Consolas, "Noto Serif CJK SC", "Noto Serif SC", monospace;
 }
 
@@ -70,8 +73,8 @@ body {
   width: 1.5rem;
   height: 1.5rem;
   flex: 0 0 auto;
-  border: 2px solid rgba(55, 230, 212, 0.18);
-  border-top-color: #37e6d4;
+  border: 2px solid rgba(89, 230, 209, 0.18);
+  border-top-color: #59e6d1;
   border-radius: 50%;
   animation: boot-spin 0.72s linear infinite;
 }

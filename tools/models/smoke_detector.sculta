@@ -27,9 +27,10 @@ mount = ([
     (pr, pz + pt / 2 - 0.004), (0.90 * pr, pz + pt / 2), (0, pz + pt / 2),
   ], segs=48),
   pipe(0.040, 0.0255, 0.034) | move(0, 0, pz + pt / 2 + 0.011),
+  torus(pr * 0.80, 0.004, segs=44, rings=6) | move(0, 0, pz - pt / 2 - 0.004),
 ]
   + [cyl(0.0105, 0.007, segs=6, at=(0.150 * cos(2 * pi * i / 3 + 0.6), 0.150 * sin(2 * pi * i / 3 + 0.6), pz + pt / 2 + 0.001)) for i in range(3)])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 上引线管：镀锌管、两个管卡和端部接头。
 conduit = [
@@ -38,8 +39,10 @@ conduit = [
   cyl(0.030, 0.020, at=(0, 0, cz + 0.062)),
   torus(0.0265, 0.0045) | move(0, 0, cz - 0.048),
   torus(0.0265, 0.0045) | move(0, 0, cz + 0.075),
+  box(0.090 * s, 0.022 * s, 0.030 * s, at=(0, 0.080 * s, cz - 0.070)),
+  box(0.060 * s, 0.014 * s, 0.024 * s, at=(0, 0.075 * s, cz - 0.070)),
 ]
-  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+  | mat("trim", color=(0.07, 0.21, 0.25), metallic=0.34, roughness=0.36)
 
 # 探头外壳：带倒角的上盖，下缘开一圈进气槽，槽内留 20 根竖筋。
 shell = ([
@@ -49,12 +52,13 @@ shell = ([
   ], segs=48)
     | cut(pipe(r + 0.02, oc, 0.018) | move(0, 0, oz)),
 ]
-  + [box(0.013, 0.010, 0.022) | rot(0, 0, 360 * i / 32) | move(0.968 * r * cos(2 * pi * i / 32), 0.968 * r * sin(2 * pi * i / 32), oz) for i in range(32)])
-  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+  + [box(0.013, 0.010, 0.022) | rot(0, 0, 360 * i / 32) | move(0.968 * r * cos(2 * pi * i / 32), 0.968 * r * sin(2 * pi * i / 32), oz) for i in range(32)]
+  + [box(0.010, 0.020, 0.008) | rot(0, 0, 360 * i / 12) | move(0.61 * r * cos(2 * pi * i / 12), 0.61 * r * sin(2 * pi * i / 12), sz0 + 0.046 * s) for i in range(12)])
+  | mat("body", color=(0.17, 0.36, 0.4), metallic=0.22, roughness=0.34)
 
 # 进气槽内的深色滤网环。
 vent = pipe(0.970 * r, 0.930 * r, 0.020) | move(0, 0, oz)
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 # 迷宫腔：带倒角的感烟腔，底部凹腔和一圈进气口。
 chamber = ([
@@ -67,16 +71,18 @@ chamber = ([
 ]
   + [box(0.058, 0.008, 0.014) | rot(0, 0, 360 * i / 8) | move(0.045 * cos(2 * pi * i / 8), 0.045 * sin(2 * pi * i / 8), mz - mh / 2 + 0.008) for i in range(8)]
   + [box(0.030, 0.013, 0.018) | rot(0, 0, 360 * i / 12 + 15) | move((mr - 0.010) * cos(2 * pi * i / 12 + 0.26), (mr - 0.010) * sin(2 * pi * i / 12 + 0.26), mz - 0.004) for i in range(12)])
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 # 迷宫腔下缘的装饰环。
 ring = torus(0.0952, 0.0102, segs=40, rings=10) | move(0, 0, rz)
-  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
 
 # 防护网：中心轮毂加四根径向栅条。
 guard = ([cyl(0.020, 0.011, at=(0, 0, gz))]
-  + [box(1.30 * r, 0.0102, 0.0068) | rot(0, 0, 45 * i) | move(0, 0, gz) for i in range(4)])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  + [box(1.30 * r, 0.0102, 0.0068) | rot(0, 0, 22.5 * i) | move(0, 0, gz) for i in range(8)]
+  + [torus(0.42 * r, 0.0045, segs=36, rings=6) | move(0, 0, gz)]
+  + [torus(0.74 * r, 0.0045, segs=40, rings=6) | move(0, 0, gz)])
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 报警指示灯：外壳正面右前的红色指示灯罩和金属护圈。
 lamp = [
@@ -88,4 +94,12 @@ lamp = [
 # 自检按钮：外壳背面左后方的按键。
 test = ([cyl(0.013, 0.014, axis=y) | rot(0, 0, -46) | move(0.110, 0.100, mz + 0.036)]
   + [cyl(0.017, 0.005, axis=y) | rot(0, 0, -46) | move(0.108, 0.098, mz + 0.036)])
-  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+  | mat("trim", color=(0.07, 0.21, 0.25), metallic=0.34, roughness=0.36)
+
+# 电源巡检绿灯、吊顶密封圈。
+led_green = ([sphere(0.0105, segs=16, rings=10) | move(-0.900 * r, -0.435 * r, 0.002)]
+  + [pipe(0.013, 0.010, 0.007) | move(-0.900 * r, -0.435 * r, 0.002)])
+  | mat("led_green", color=(0.2, 0.95, 0.75), emissive=(0.2, 0.95, 0.75), emissive_strength=2.2)
+
+rubber = torus(pr * 0.93, 0.006, segs=48, rings=8) | move(0, 0, pz - pt / 2 - 0.007)
+  | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)

@@ -15,6 +15,7 @@ use bevy::camera::ScalingMode;
 use bevy::camera::visibility::VisibilitySystems;
 #[cfg(not(target_arch = "wasm32"))]
 use bevy::camera::{ManualTextureViewHandle, RenderTarget};
+use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
 use bevy::picking::mesh_picking::MeshPickingPlugin;
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
@@ -170,10 +171,12 @@ fn setup_cameras(mut commands: Commands) {
                 ..default()
             },
             AmbientLight {
-                color: Color::srgb(0.72, 0.82, 0.86),
-                brightness: 105.0,
+                color: Color::srgb(0.68, 0.82, 0.88),
+                brightness: 82.0,
                 ..default()
             },
+            Tonemapping::AgX,
+            DebandDither::Enabled,
             three_d_transform,
         ))
         .id();

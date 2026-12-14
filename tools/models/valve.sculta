@@ -20,40 +20,41 @@ body = [
   sphere(0.33 * s, segs=40, rings=24),
   torus(0.2 * s, 0.016 * s, segs=40, rings=8) | move(0, 0, 0.262 * s),
 ]
-  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+  | mat("body", color=(0.17, 0.36, 0.4), metallic=0.22, roughness=0.34)
 
 # 两端颈部与阀盖锥体。
 neck = (
   [cyl(0.16 * s, 0.5 * s, segs=32, axis=x, at=(nx, 0, 0)), cyl(0.16 * s, 0.5 * s, segs=32, axis=x, at=(-nx, 0, 0))]
   + [cone(0.2 * s, 0.11 * s, 0.2 * s, segs=40) | move(0, 0, cz)]
-  + [cyl(0.1 * s, 0.03 * s, segs=32, at=(0, 0, 0.2 * s))])
-  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+  + [cyl(0.1 * s, 0.03 * s, segs=32, at=(0, 0, 0.2 * s))]
+  + [(box(0.13 * s, 0.045 * s, 0.22 * s, at=((-1 + 2 * (i // 4)) * 0.72 * s, 0, 0)) | rot(45 * (i % 4), 0, 0)) for i in range(8)])
+  | mat("trim", color=(0.07, 0.21, 0.25), metallic=0.34, roughness=0.36)
 
 # 法兰盘与密封凸面。运行时均匀缩放。
 flange_neg = [
   cyl(0.28 * s, 0.07 * s, segs=40, axis=x, at=(-fx, 0, 0)),
   cyl(0.205 * s, 0.014 * s, segs=40, axis=x, at=(-fx - 0.032 * s, 0, 0)),
 ]
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 flange_pos = [
   cyl(0.28 * s, 0.07 * s, segs=40, axis=x, at=(fx, 0, 0)),
   cyl(0.205 * s, 0.014 * s, segs=40, axis=x, at=(fx + 0.032 * s, 0, 0)),
 ]
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 法兰螺栓：垫圈、螺母与露出的螺柱头。
 flange_neg_1 = (
   [cyl(0.019 * s, 0.008 * s, axis=x, at=(-fx - 0.04 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)]
   + [cyl(0.015 * s, 0.03 * s, segs=6, axis=x, at=(-fx - 0.052 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)]
   + [cyl(0.015 * s, 0.03 * s, segs=6, axis=x, at=(-fx + 0.042 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)])
-  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
 
 flange_pos_1 = (
   [cyl(0.019 * s, 0.008 * s, axis=x, at=(fx + 0.04 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)]
   + [cyl(0.015 * s, 0.03 * s, segs=6, axis=x, at=(fx + 0.052 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)]
   + [cyl(0.015 * s, 0.03 * s, segs=6, axis=x, at=(fx - 0.042 * s, 0.224 * s * sin(2 * pi * i / 6), 0.224 * s * cos(2 * pi * i / 6))) for i in range(6)])
-  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
 
 # 阀盖盘、填料压盖、支架立柱、顶板、开度标尺和铭牌。
 bonnet = (
@@ -63,15 +64,22 @@ bonnet = (
   + [box(0.26 * s, 0.11 * s, 0.045 * s, at=(0, 0, tz))]
   + [box(0.05 * s, 0.01, 0.2 * s, at=(0.09 * s, -0.03 * s, yz))]
   + [box(0.24 * s, 0.012, 0.1 * s, at=(0, -0.335 * s, -0.02 * s))]
-  + [cyl(0.014 * s, 0.016, segs=6, axis=y, at=(0.095 * s, -0.345 * s, -0.05 * s)), cyl(0.014 * s, 0.016, segs=6, axis=y, at=(-0.095 * s, -0.345 * s, -0.05 * s))])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  + [cyl(0.014 * s, 0.016, segs=6, axis=y, at=(0.095 * s, -0.345 * s, -0.05 * s)), cyl(0.014 * s, 0.016, segs=6, axis=y, at=(-0.095 * s, -0.345 * s, -0.05 * s))]
+  + [cyl(0.018 * s, 0.090 * s, segs=6, at=(sx * 0.072 * s, 0, bz + 0.050 * s)) for sx in [-1, 1]]
+  + [cyl(0.025 * s, 0.022 * s, segs=6, at=(sx * 0.072 * s, 0, bz + 0.098 * s)) for sx in [-1, 1]]
+  + [box(0.27 * s, 0.075 * s, 0.024 * s, at=(0, 0, tz + 0.030 * s)) | bevel(vertical, 0.006 * s)]
+  + [cyl(0.026 * s, 0.040 * s, segs=6, at=(sx * 0.115 * s, 0, tz + 0.010 * s)) for sx in [-1, 1]]
+  + [cyl(0.045 * s, 0.070 * s, at=(0, 0, tz - 0.050 * s))])
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 阀盖螺栓圈、阀杆与排污口压盖。
 accent = (
   [cyl(0.022 * s, 0.07 * s, segs=6, at=(0.2 * s * sin(2 * pi * i / 6), 0.2 * s * cos(2 * pi * i / 6), bz)) for i in range(6)]
   + [cyl(0.035 * s, 0.56 * s, segs=32, at=(0, 0, mz))]
-  + [cyl(0.09 * s, 0.03 * s, segs=32, at=(0, 0, -0.46 * s))])
-  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+  + [cyl(0.09 * s, 0.03 * s, segs=32, at=(0, 0, -0.46 * s))]
+  + [torus(0.035 * s, 0.006 * s, segs=28, rings=6) | move(0, 0, 0.52 * s + 0.025 * s * i) for i in range(8)]
+  + [cyl(0.024 * s, 0.035 * s, segs=6, at=(sx * 0.09 * s, 0, tz + 0.030 * s)) for sx in [-1, 1]])
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
 
 # 开度指示标记。
 marker = box(0.07 * s, 0.014, 0.02 * s, at=(0.09 * s, -0.045 * s, 0.66 * s))
@@ -80,12 +88,29 @@ marker = box(0.07 * s, 0.014, 0.02 * s, at=(0.09 * s, -0.045 * s, 0.66 * s))
 # 铭牌刻线。
 dark = (
   [box(0.16 * s, 0.008, 0.014 * s, at=(0, -0.343 * s, -0.005 * s))]
-  + [box(0.1 * s, 0.008, 0.012 * s, at=(0, -0.343 * s, -0.035 * s))])
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  + [box(0.1 * s, 0.008, 0.012 * s, at=(0, -0.343 * s, -0.035 * s))]
+  + [box(0.18 * s, 0.006, 0.020 * s) | rot(0, 38, 0) | move(-0.11 * s, -0.337 * s, 0.085 * s)]
+  + [box(0.18 * s, 0.006, 0.020 * s) | rot(0, -38, 0) | move(0.11 * s, -0.337 * s, 0.085 * s)])
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
+
+# 法兰橡胶垫和阀盖密封圈，让接合处具备真实装配层次。
+gasket = ([
+  torus(0.205 * s, 0.013 * s, segs=40, rings=8) | rot(0, 90, 0) | move(-fx - 0.038 * s, 0, 0),
+  torus(0.205 * s, 0.013 * s, segs=40, rings=8) | rot(0, 90, 0) | move(fx + 0.038 * s, 0, 0),
+  torus(0.17 * s, 0.012 * s, segs=40, rings=8) | move(0, 0, 0.285 * s),
+])
+  | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
+
+# 手轮开度方向提示牌和管颈识别环。
+warning = ([
+  box(0.085 * s, 0.012, 0.075 * s, at=(0.09 * s, 0.055 * s, 0.50 * s)),
+  torus(0.226 * s, 0.010 * s, segs=40, rings=8) | rot(0, 90, 0) | move(0.35 * s, 0, 0),
+])
+  | mat("warning", color=(0.96, 0.69, 0.16), metallic=0.25, roughness=0.34)
 
 # 底部排污接管。
 drain = cyl(0.05 * s, 0.14 * s, segs=32, at=(0, 0, -0.38 * s))
-  | mat("copper", color=(0.78, 0.47, 0.26), metallic=0.55, roughness=0.3)
+  | mat("copper", color=(0.82, 0.49, 0.28), metallic=0.8, roughness=0.22)
 
 # 手轮：轮缘、内圈、五根辐条和轮毂，绕 Z（Bevy Y）回转对称，pivot 在阀杆轴线上。
 progress_y = (
@@ -94,7 +119,8 @@ progress_y = (
   + [box(0.6 * s, 0.035 * s, 0.025 * s) | rot(0, 0, 72 * i) for i in range(5)]
   + [cyl(0.09 * s, 0.08 * s, segs=32)]
   + [torus(0.062 * s, 0.008 * s, segs=32, rings=6) | move(0, 0, 0.042 * s)]
-  + [cyl(0.032 * s, 0.05 * s, segs=24, at=(0, 0, 0.055 * s))])
+  + [cyl(0.032 * s, 0.05 * s, segs=24, at=(0, 0, 0.055 * s))]
+  + [cyl(0.014 * s, 0.030 * s, segs=6, at=(0.060 * s * cos(2 * pi * i / 6), 0.060 * s * sin(2 * pi * i / 6), 0.046 * s)) for i in range(6)])
   | move(0, 0, wz)
   | pivot((0, 0, wz))
-  | mat("blade", color=(0.2, 0.62, 0.64), metallic=0.55, roughness=0.3)
+  | mat("blade", color=(0.22, 0.68, 0.7), metallic=0.7, roughness=0.22)

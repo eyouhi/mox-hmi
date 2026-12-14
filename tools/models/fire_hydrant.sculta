@@ -32,7 +32,7 @@ plinth = ([
   box(0.92 * w, 0.84 * d, 0.016, at=(0, 0, -0.48 * h + 0.008 - 0.032)) | bevel(all, 0.003),
 ]
   + [cyl(0.020, 0.012, segs=6, at=(sx * 0.44 * w, sy * 0.36 * d, -0.48 * h + 0.038)) for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]])
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 # 箱体：圆角立边的柜体、正面视窗凹腔、带视窗洞的门扇和两侧通风百叶。
 shell = ([
@@ -48,7 +48,7 @@ shell = ([
 ]
   + [box(0.010, 0.100, 0.014, at=(0.376, 0, -0.62 + 0.048 * i)) for i in range(0, 6)]
   + [box(0.010, 0.100, 0.014, at=(-0.376, 0, -0.62 + 0.048 * i)) for i in range(0, 6)])
-  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+  | mat("body", color=(0.17, 0.36, 0.4), metallic=0.22, roughness=0.34)
 
 # 视窗：深色窗套、窗内背板、门缝密封条和铭牌刻线。
 dark = ([
@@ -59,19 +59,27 @@ dark = ([
   ]])
     | rot(90, 0, 0),
   box(0.58, 0.05, 0.64, at=(0, -0.075, rz)) | bevel(vertical, 0.004),
+  box(0.62, 0.12, 0.018, at=(0, -0.094, rz - 0.315)),
 ]
   + [box(0.042, 0.0025, 0.052, at=(-0.048 + 0.054 * (i - 1), -0.1145, -0.462)) for i in range(0, 3)]
   + [box(0.150, 0.0025, 0.005, at=(-0.048, -0.1145, -0.508))]
-  + [box(0.100, 0.0025, 0.005, at=(-0.048, -0.1145, -0.528))])
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  + [box(0.100, 0.0025, 0.005, at=(-0.048, -0.1145, -0.528))]
+  + [box(0.122, 0.0025, 0.004, at=(-0.062, -0.1145, -0.552))]
+  + [box(0.092, 0.0025, 0.004, at=(-0.077, -0.1145, -0.572))]
+  + [box(0.024, 0.012, 0.015, at=(sx * 0.180, -0.113, -0.30 * h)) for sx in [-1, 1]])
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 # 水带盘：盘绕的水带、三圈层纹和出带短管。
 hose = ([
   pipe(rr, 0.5 * rr, 0.044, segs=40) | rot(90, 0, 0) | move(0, -0.124, rz),
 ]
   + [torus(0.196 - 0.028 * i, 0.0045, segs=40, rings=8) | rot(90, 0, 0) | move(0, -0.1475, rz) for i in range(0, 3)]
+  + [torus(0.214 - 0.024 * i, 0.0038, segs=40, rings=8) | rot(90, 0, 0) | move(0, -0.1490, rz) for i in range(3, 7)]
   + [tube([(-0.130, -0.118, 0.080), (-0.176, -0.118, 0.030), (-0.196, -0.118, -0.020), (-0.196, -0.116, -0.046)], r=0.012)]
-  + [cyl(0.019, 0.030, axis=z, at=(-0.196, -0.116, -0.046))])
+  + [cyl(0.019, 0.030, axis=z, at=(-0.196, -0.116, -0.046))]
+  + [cone(0.046, 0.024, 0.14, segs=28) | move(0.225, -0.126, -0.090)]
+  + [cyl(0.029, 0.060, segs=28, at=(0.225, -0.126, -0.055))]
+  + [cyl(0.035, 0.018, segs=6, at=(0.225, -0.126, 0.002))])
   | mat("hose", color=(0.78, 0.16, 0.13), metallic=0.12, roughness=0.48)
 
 # 水带盘芯：侧板、轮毂、轴头和三根加强筋。
@@ -81,41 +89,71 @@ reel = ([
   cyl(0.34 * rr, 0.008, axis=y, at=(0, -0.1485, rz)),
   cyl(0.10 * rr, 0.012, axis=y, at=(0, -0.156, rz)),
 ]
-  + [box(0.200, 0.006, 0.014) | rot(0, 120 * i, 0) | move(0, -0.1465, rz) for i in range(0, 3)])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  + [box(0.200, 0.006, 0.014) | rot(0, 120 * i, 0) | move(0, -0.1465, rz) for i in range(0, 3)]
+  + [cyl(0.008, 0.008, segs=6, axis=y, at=(0.185 * cos(2 * pi * i / 8), -0.153, rz + 0.185 * sin(2 * pi * i / 8))) for i in range(8)])
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
+
+# 箱内进水立管、闸阀、阀杆、手轮和六角接头。
+valve = (
+  [
+    cyl(0.032, 0.48, axis=x, at=(0.010, -0.126, -0.455), segs=32),
+    cyl(0.056, 0.13, axis=z, at=(0.225, -0.126, -0.160), segs=32),
+    cyl(0.062, 0.022, segs=6, axis=x, at=(0.155, -0.126, -0.455)),
+    cyl(0.018, 0.18, axis=z, at=(0.225, -0.126, -0.060), segs=24),
+    cyl(0.058, 0.022, segs=24, at=(0.225, -0.126, -0.150)),
+    torus(0.070, 0.012, segs=32, rings=8) | move(0.225, -0.126, 0.075),
+    torus(0.028, 0.006, segs=24, rings=6) | move(0.225, -0.126, 0.075),
+  ]
+  + [box(0.132, 0.022, 0.018) | rot(0, 60 * i, 0) | move(0.225, -0.126, 0.075) for i in range(3)]
+)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 视窗玻璃。
 glass = box(ww, 0.010, wh, at=(0, gy, rz)) | bevel(all, 0.003)
-  | mat("glass", color=(0.75, 0.92, 0.95), alpha=0.35, metallic=0.0, roughness=0.08)
+  | mat("glass", color=(0.62, 0.88, 0.94), alpha=0.28, metallic=0.0, roughness=0.045, transmission=0.55)
+
+# 门框密封条，避免玻璃与钢框直接相接。
+rubber = (
+  [
+    box(0.76 * w, 0.008, 0.018, at=(0, gy + 0.008, rz + 0.5 * wh + 0.008)),
+    box(0.76 * w, 0.008, 0.018, at=(0, gy + 0.008, rz - 0.5 * wh - 0.008)),
+  ]
+  + [box(0.018, 0.008, wh + 0.036, at=(sx * (0.5 * ww + 0.010), gy + 0.008, rz)) for sx in [-1, 1]]
+)
+  | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
 
 # 把手：立柱、两个支座和球头端盖。
 handle = ([cyl(0.010, 0.200, axis=z, at=(hx, -0.140, hz))]
   + [cyl(0.009, 0.030, axis=y, at=(hx, -0.119, hz + sy * 0.070)) for sy in [-1, 1]]
   + [sphere(0.011, segs=14, rings=8) | move(hx, -0.140, hz + sy * 0.100) for sy in [-1, 1]])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 铰链：三个合页筒、轴头和页板。
 hinges = ([cyl(0.013, 0.110, axis=z, at=(-0.356, fy - 0.008, hz + dz)) for dz in [-0.224, 0.320, 0.864]]
   + [cyl(0.017, 0.010, axis=z, at=(-0.356, fy - 0.008, hz + dz)) for dz in [-0.224, 0.320, 0.864]]
   + [box(0.046, 0.004, 0.070, at=(-0.331, fy - 0.001, hz + dz)) for dz in [-0.224, 0.320, 0.864]])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 铭牌面板。
 plate = box(0.46 * w, 0.008, 0.10 * h, at=(-0.06 * w, fy - 0.004, -0.30 * h)) | bevel(all, 0.002)
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 视窗框和铭牌螺钉。
 screws = ([cyl(0.0065, 0.004, segs=6, axis=y, at=(sx * 0.292, -0.1525, rz + sz * 0.322)) for (sx, sz) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]]
   + [cyl(0.0060, 0.004, segs=6, axis=y, at=(sx * 0.180, -0.1120, -0.30 * h)) for sx in [-1, 1]])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 顶部警铃：安装座、铃壳和四颗固定螺钉。
 bell = ([
   box(0.11, 0.11, 0.024, at=(bhx, 0, bz0 - 0.020)),
   revolve([(0, 0.722), (0.056, 0.722), (0.072, 0.732), (0.070, 0.744), (0.052, 0.758), (0.030, 0.764), (0, 0.764)], segs=36) | move(bhx, 0, 0),
 ]
-  + [cyl(0.0042, 0.020, at=(bhx + 0.060 * cos(2 * pi * i / 4 + 0.7), 0.060 * sin(2 * pi * i / 4 + 0.7), 0.734)) for i in range(0, 4)])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  + [cyl(0.0042, 0.020, at=(bhx + 0.060 * cos(2 * pi * i / 4 + 0.7), 0.060 * sin(2 * pi * i / 4 + 0.7), 0.734)) for i in range(0, 4)]
+  + [cyl(0.010, 0.090, axis=y, at=(bhx - 0.095, 0, 0.712))]
+  + [box(0.028, 0.012, 0.060, at=(bhx - 0.132, 0, 0.674)) | rot(0, 22, 0)]
+  + [sphere(0.016, segs=16, rings=8) | move(bhx - 0.150, 0, 0.647)]
+  + [tube([(bhx + 0.035, 0.02, 0.680), (bhx + 0.070, 0.02, 0.640), (bhx + 0.068, 0.01, 0.590), (bhx + 0.010, -0.015, 0.570)], r=0.009)])
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 警铃红灯。
 lamp = ([sphere(0.056, segs=24, rings=14) | move(bhx, 0, 0.5 * h)]

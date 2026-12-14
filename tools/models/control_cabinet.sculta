@@ -28,7 +28,7 @@ bc_x = 0.30 * w          # 顶部信号灯 X
 # 柜体：立面折边壳体。
 body = box(side * 2, front * 2, body_h)
   | bevel(vertical, 0.02, segs=2)
-  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+  | mat("body", color=(0.17, 0.36, 0.4), metallic=0.22, roughness=0.34)
 
 # 底座、角柱、门缝与门板压条、屏框、背面风扇壳、顶部桥架与踏步。
 dark = (
@@ -44,14 +44,21 @@ dark = (
   + [box(0.016, 0.006, 0.05, at=(est_x, -0.3815 - 0.001, sgn_z + 0.012))]
   + [box(0.016, 0.006, 0.014, at=(est_x, -0.3815 - 0.001, sgn_z - 0.03))]
   + [box(0.11 * w, 0.008, 0.008, at=(-est_x, -0.3885, sgn_z + 0.012))]
-  + [box(0.075 * w, 0.008, 0.008, at=(-est_x, -0.3885, sgn_z - 0.014))])
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  + [box(0.075 * w, 0.008, 0.008, at=(-est_x, -0.3885, sgn_z - 0.014))]
+  + [box(0.20 * w, 0.012, 0.018, at=((i % 4 - 1.5) * 0.16 * w, -front - 0.016, base_z - 0.018)) for i in range(4)]
+  + [box(0.025, 0.018, 0.11 * h, at=((-1 + 2 * (i % 2)) * side, -front - 0.008, (-1 + 2 * (i // 2)) * 0.36 * h)) for i in range(4)]
+  + [cyl(0.045 * h, 0.012, segs=24, axis=y, at=(-0.28 * w, front + 0.014, -0.26 * h))]
+  + [box(0.028 * w, 0.008, 0.012 * h, at=(-0.28 * w + (i % 3 - 1) * 0.022 * w, front + 0.022, -0.26 * h + (i // 3 - 1) * 0.025 * h)) for i in range(9)])
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 # 顶盖（带滴水沿）与两扇柜门。
 trim = (
   [box(0.92 * w, 0.84 * d, 0.04 * h, at=(0, 0, cap_z))]
-  + [box(door_w, 0.025, door_h, at=(sx * dx, -door_z, 0)) for sx in [-1, 1]])
-  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+  + [box(door_w, 0.025, door_h, at=(sx * dx, -door_z, 0)) for sx in [-1, 1]]
+  + [box(0.70 * door_w, 0.012, 0.72 * door_h, at=(sx * dx, -door_z - 0.015, -0.01 * h)) for sx in [-1, 1]]
+  + [box(0.95 * w, 0.022, 0.014, at=(0, -front - 0.012, cap_z + 0.012))]
+  + [box(0.95 * w, 0.018, 0.014, at=(0, front + 0.012, cap_z + 0.012))])
+  | mat("trim", color=(0.07, 0.21, 0.25), metallic=0.34, roughness=0.36)
 
 # 拉手、合页、触摸屏按键、旋钮、指示灯座圈、铭牌、背面线管与风机护罩。
 steel = (
@@ -66,23 +73,42 @@ steel = (
   + [cyl(0.004, 0.012, at=(-est_x + (1 - 2 * (i % 2)) * 0.05, -door_z - 0.024, sgn_z + (1 - 2 * (i // 2)) * 0.017)) for i in range(4)]
   + [cyl(0.028 * h, 0.02 * h, segs=24, at=(bc_x, 0, 0.47 * h))]
   + [cyl(0.02 * w, 0.78 * h, segs=20, at=(sx, front + 0.012, -0.02 * h)) for sx in [-0.34 * w, -0.28 * w]]
-  + [torus(0.085 * h, 0.01 * h, segs=32, rings=6) | rot(90, 0, 0) | move(0.12 * w, front + 0.02, 0.2 * h)])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  + [torus(0.085 * h, 0.01 * h, segs=32, rings=6) | rot(90, 0, 0) | move(0.12 * w, front + 0.02, 0.2 * h)]
+  + [box(0.018 * w, 0.010, 0.012 * h, at=(-0.30 * w + (i % 4) * 0.20 * w, -door_z - 0.054, scr_z - 0.115 * h)) for i in range(4)]
+  + [box(0.018 * w, 0.010, 0.012 * h, at=(-0.30 * w + (i % 4) * 0.20 * w, -door_z - 0.054, scr_z + 0.115 * h)) for i in range(4)]
+  + [box(0.012 * w, 0.010, 0.052 * h, at=((i % 2) * 0.60 * w - 0.30 * w, -door_z - 0.054, scr_z + (-1 + 2 * (i // 2)) * 0.064 * h)) for i in range(4)]
+  + [cyl(0.011, 0.16, axis=z, at=((-1 + 2 * (i // 3)) * 0.405 * w, -door_z - 0.026, (-1 + i % 3) * 0.29 * h)) for i in range(6)]
+  + [box(0.05, 0.010, 0.045, at=((-1 + 2 * (i // 3)) * 0.390 * w, -door_z - 0.010, (-1 + i % 3) * 0.29 * h)) for i in range(6)]
+  + [cyl(0.018, 0.012, segs=6, axis=y, at=((-1 + 2 * (i % 2)) * 0.385 * w, -front - 0.018, (-1 + 2 * (i // 2)) * 0.30 * h)) for i in range(4)]
+  + [cyl(0.018, 0.050, axis=z, at=(-0.32 * w + i * 0.128 * w, 0.12 * d - 0.32 * d * (i % 2), cap_z + 0.050 * h)) for i in range(6)]
+  + [box(0.30 * w, 0.016, 0.020, at=(0, 0.24 * d, cap_z + 0.026 * h))]
+  + [cyl(0.012, 0.02, segs=6, axis=y, at=(sx * 0.42 * w, front + 0.017, -0.47 * h)) for sx in [-1, 1]])
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 门板上下散热百叶、风机护网和门把手按钮。
 accent = (
   [box(0.28 * w, 0.03, 0.012 * h) | rot(28.6, 0, 0) | move((1 - 2 * (i % 2)) * dx, -door_z - 0.02, 0.36 * h - ((i // 2) % 2) * 0.66 * h - (i // 4) * 0.022 * h) for i in range(16)]
-  + [box(0.18 * h, 0.012, 0.012) | rot(0, 90 * i, 0) | move(0.12 * w, front + 0.032, 0.2 * h) for i in range(2)]
+  + [box(0.18 * h, 0.012, 0.012) | rot(0, 45 * i, 0) | move(0.12 * w, front + 0.032, 0.2 * h) for i in range(4)]
   + [sphere(0.015 * h, segs=20, rings=10) | move(0.12 * w, front + 0.032, 0.2 * h)]
-  + [cyl(0.018, 0.02, segs=20, axis=y, at=(sx * 0.05 * w, -door_z - 0.05, -0.1 * h)) for sx in [-1, 1]])
-  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+  + [cyl(0.018, 0.02, segs=20, axis=y, at=(sx * 0.05 * w, -door_z - 0.05, -0.1 * h)) for sx in [-1, 1]]
+  + [cyl(0.024, 0.020, segs=8, axis=y, at=(sx * 0.05 * w, -door_z - 0.034, -0.1 * h)) for sx in [-1, 1]]
+  + [box(0.026 * w, 0.008, 0.080 * h, at=(sx * 0.05 * w, -door_z - 0.052, -0.1 * h)) for sx in [-1, 1]]
+  + [box(0.012 * w, 0.010, 0.012 * h, at=((i % 2) * 0.60 * w - 0.30 * w, -door_z - 0.060, scr_z + (-1 + 2 * (i // 2)) * 0.064 * h)) for i in range(4)]
+  + [cyl(0.012, 0.014, segs=6, axis=z, at=(-0.27 * w + i * 0.18 * w, 0.24 * d, cap_z + 0.043 * h)) for i in range(4)])
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
 
 # 桥架上的电缆。
-rubber = [cyl(0.018, 0.8 * d, segs=20, axis=y, at=(-0.17 * w + 0.05 * w * i, 0, 0.49 * h)) for i in range(3)]
+rubber = ([cyl(0.018, 0.8 * d, segs=20, axis=y, at=(-0.17 * w + 0.05 * w * i, 0, 0.49 * h)) for i in range(3)]
+  + [box(0.92 * w, 0.86 * d, 0.008, at=(0, 0, base_z - 0.075 * h))]
+  + [box(0.018, 0.018, door_h - 0.04, at=(sx * 0.005 * w, -door_z - 0.029, 0)) for sx in [-1, 1]]
+  + [box(0.019, 0.018, 0.10, at=(sx * 0.32 * w, 0.24 * d, cap_z + 0.032 * h)) for sx in [-1, 1]])
   | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
 
 # 触摸屏显示屏。
-screen = box(0.24 * w, 0.012, 0.11 * h, at=(0, -door_z - 0.04, 0.245 * h))
+screen = ([box(0.24 * w, 0.012, 0.11 * h, at=(0, -door_z - 0.04, 0.245 * h))]
+  + [box(0.14 * w, 0.004, 0.009 * h, at=(-0.025 * w, -door_z - 0.048, 0.262 * h))]
+  + [box(0.11 * w, 0.004, 0.006 * h, at=(-0.008 * w, -door_z - 0.048, 0.238 * h))]
+  + [box(0.070 * w, 0.004, 0.006 * h, at=(-0.018 * w, -door_z - 0.048, 0.220 * h))])
   | mat("screen", color=(0.12, 0.78, 0.72), emissive=(0.12, 0.78, 0.72), emissive_strength=1.6)
 
 # 三色指示灯与顶部信号灯。
@@ -107,5 +133,7 @@ led_red = (
 # 急停底座与警示牌。
 warning = (
   [cyl(0.03 * h, 0.015, segs=28, axis=y, at=(est_x, -door_z - 0.024, led_z))]
-  + [box(0.1 * w, 0.01, 0.07 * h, at=(est_x, -door_z - 0.018, sgn_z))])
-  | mat("warning", color=(0.9, 0.72, 0.16), metallic=0.12, roughness=0.48)
+  + [box(0.1 * w, 0.01, 0.07 * h, at=(est_x, -door_z - 0.018, sgn_z))]
+  + [box(0.14 * w, 0.006, 0.045 * h, at=(est_x, -door_z - 0.050, sgn_z + 0.060 * h))]
+  + [box(0.20 * w, 0.008, 0.018, at=(-0.30 * w + i * 0.20 * w, -front - 0.020, base_z + 0.03 * h)) for i in range(4)])
+  | mat("warning", color=(0.96, 0.69, 0.16), metallic=0.25, roughness=0.34)

@@ -1,20 +1,20 @@
 :root {
   color-scheme: dark;
-  --bg: #050b0f;
-  --panel: #0c171e;
-  --panel-2: #101e27;
-  --panel-3: #14252e;
-  --line: #1f3540;
-  --line-soft: #182b34;
-  --control-border: #4f7481;
-  --text: #e8f2f4;
-  --muted: #87a0aa;
-  --muted-2: #7f99a3;
-  --cyan: #37e6d4;
-  --cyan-soft: #102b2d;
-  --amber: #f2b84b;
-  --red: #ff4d5e;
-  --shadow: 0 1.125rem 3rem rgba(0, 0, 0, 0.36);
+  --bg: #05090d;
+  --panel: #091218;
+  --panel-2: #0e1b23;
+  --panel-3: #142731;
+  --line: #213a45;
+  --line-soft: #182d36;
+  --control-border: #456b79;
+  --text: #edf5f3;
+  --muted: #91a8ad;
+  --muted-2: #7e989f;
+  --cyan: #59e6d1;
+  --cyan-soft: #0f2b2d;
+  --amber: #f3bb61;
+  --red: #ff5f6d;
+  --shadow: 0 1.25rem 3.5rem rgba(0, 0, 0, 0.44);
 }
 
 * { box-sizing: border-box; }
@@ -2405,6 +2405,375 @@ ul.ai-activity-list { min-height: 5.25rem; max-height: 13rem; overflow-y: auto; 
 }
 
 .guide-foot .mini-button { margin-left: auto; }
+
+/* --------------------------------------------------------------------------
+   MOX precision-console finish
+   在不改变排版与触控目标的前提下，用层叠冷光、细描边和更清晰的材质层级
+   统一顶栏、侧栏、状态 HUD 与运行态。所有效果都带有低干扰的明暗对比。
+   -------------------------------------------------------------------------- */
+
+.mox-shell {
+  background:
+    radial-gradient(ellipse at 52% -18%, rgba(55, 151, 169, 0.16), transparent 48%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.014), transparent 10rem),
+    var(--bg);
+}
+
+.topbar,
+.runtime-topbar {
+  position: relative;
+  border-bottom-color: rgba(72, 121, 135, 0.48);
+  background:
+    linear-gradient(90deg, rgba(89, 230, 209, 0.045), transparent 24%, transparent 76%, rgba(111, 171, 218, 0.035)),
+    linear-gradient(180deg, rgba(17, 31, 39, 0.98), rgba(7, 15, 20, 0.985));
+  box-shadow:
+    0 0.625rem 2rem rgba(0, 0, 0, 0.28),
+    inset 0 1px rgba(255, 255, 255, 0.035);
+}
+
+.topbar::after,
+.runtime-topbar::after {
+  content: "";
+  position: absolute;
+  right: 1rem;
+  bottom: -1px;
+  left: 1rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(89, 230, 209, 0.48), rgba(103, 161, 211, 0.2), transparent);
+  pointer-events: none;
+}
+
+.brand-block,
+.runtime-brand {
+  gap: 0.75rem;
+}
+
+.brand-mark {
+  position: relative;
+  isolation: isolate;
+  border-color: rgba(112, 239, 224, 0.56);
+  border-radius: 0.6875rem;
+  background:
+    linear-gradient(145deg, rgba(35, 109, 113, 0.78), rgba(8, 32, 39, 0.92) 62%),
+    #0d292c;
+  color: #d8fff8;
+  text-shadow: 0 0 0.75rem rgba(89, 230, 209, 0.68);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.13),
+    inset 0 0 0 0.25rem rgba(89, 230, 209, 0.035),
+    0 0.375rem 1rem rgba(0, 0, 0, 0.3),
+    0 0 1.125rem rgba(64, 205, 194, 0.1);
+}
+
+.brand-mark::before {
+  content: "";
+  position: absolute;
+  inset: 0.32rem;
+  z-index: -1;
+  border: 1px solid rgba(188, 255, 247, 0.12);
+  border-radius: 0.35rem;
+  transform: rotate(45deg);
+}
+
+.brand-title {
+  color: #f3faf8;
+  letter-spacing: 0.11em;
+  text-shadow: 0 1px rgba(0, 0, 0, 0.45);
+}
+
+.brand-subtitle {
+  color: #89a3aa;
+  letter-spacing: 0.065em;
+}
+
+.project-block {
+  border-left-color: rgba(68, 107, 121, 0.55);
+}
+
+.project-name {
+  color: #dce9e8;
+  letter-spacing: 0.015em;
+}
+
+.toolbar-button,
+.mini-button,
+.icon-button,
+.palette-button,
+.runtime-tab {
+  border-color: rgba(78, 119, 133, 0.74);
+  background: linear-gradient(180deg, rgba(20, 40, 50, 0.96), rgba(10, 24, 31, 0.96));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.035);
+}
+
+.toolbar-button:hover:not(:disabled),
+.mini-button:hover:not(:disabled),
+.icon-button:hover:not(:disabled),
+.palette-button:hover:not(:disabled),
+.runtime-tab:hover:not(:disabled) {
+  border-color: rgba(89, 230, 209, 0.72);
+  background: linear-gradient(180deg, rgba(24, 59, 66, 0.98), rgba(11, 34, 41, 0.98));
+  color: #f4fbfa;
+}
+
+.toolbar-button-primary,
+.mini-button.primary {
+  border-color: rgba(112, 238, 221, 0.78);
+  background: linear-gradient(180deg, rgba(24, 91, 91, 0.96), rgba(11, 53, 56, 0.98));
+  color: #c9fff5;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.09),
+    0 0 1rem rgba(89, 230, 209, 0.09);
+}
+
+.status-pill,
+.save-pill,
+.controller-pill {
+  border-color: rgba(66, 104, 117, 0.68);
+  background: rgba(6, 17, 23, 0.76);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.025);
+}
+
+.left-panel,
+.right-panel {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.018), transparent 9rem),
+    linear-gradient(90deg, rgba(77, 145, 161, 0.025), transparent 38%),
+    var(--panel);
+}
+
+.panel-section {
+  position: relative;
+  border-bottom-color: rgba(39, 68, 79, 0.62);
+}
+
+.panel-section::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0.75rem;
+  left: 0.75rem;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.035), transparent 70%);
+  pointer-events: none;
+}
+
+.section-title {
+  color: #e0eceb;
+  letter-spacing: 0.035em;
+}
+
+.screen-tab,
+.node-row {
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.screen-tab {
+  border-radius: 0.45rem;
+}
+
+.screen-tab:hover {
+  border-color: rgba(66, 114, 127, 0.44);
+  background: rgba(19, 42, 51, 0.72);
+}
+
+.screen-tab.is-active {
+  border-color: rgba(80, 151, 157, 0.56);
+  border-left-color: var(--cyan);
+  background:
+    linear-gradient(90deg, rgba(32, 97, 94, 0.38), rgba(16, 46, 51, 0.26) 66%, rgba(11, 27, 34, 0.12));
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.035),
+    0 0.25rem 0.875rem rgba(0, 0, 0, 0.12);
+  color: #f1f8f6;
+}
+
+.screen-kind,
+.mode-chip {
+  border-color: rgba(89, 230, 209, 0.38);
+  background: rgba(5, 19, 24, 0.72);
+  color: #83f0df;
+}
+
+.node-row.is-active {
+  border-left-color: var(--cyan);
+  background: linear-gradient(90deg, rgba(34, 102, 96, 0.34), rgba(14, 39, 45, 0.14));
+  color: #ecf7f5;
+}
+
+.station-composer {
+  border-bottom-color: rgba(75, 137, 155, 0.42);
+  background:
+    linear-gradient(180deg, rgba(11, 34, 44, 0.98), rgba(6, 20, 28, 0.98)),
+    radial-gradient(circle at 0 0, rgba(89, 230, 209, 0.09), transparent 44%);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.025);
+}
+
+.composer-mark {
+  border-color: rgba(107, 231, 221, 0.56);
+  background: linear-gradient(145deg, rgba(22, 94, 99, 0.78), rgba(7, 39, 49, 0.86));
+  color: #c2fff7;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.09),
+    0 0 0.75rem rgba(69, 214, 202, 0.13);
+}
+
+.canvas-stage {
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 50% 38%, #10212a, #071016 62%, #040a0e);
+}
+
+.canvas-stage::before,
+.canvas-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.canvas-stage::before {
+  background:
+    linear-gradient(180deg, rgba(3, 9, 13, 0.2), transparent 12%, transparent 82%, rgba(3, 9, 13, 0.28)),
+    radial-gradient(ellipse at center, transparent 56%, rgba(2, 8, 12, 0.28) 100%);
+  box-shadow: inset 0 0 0 1px rgba(100, 171, 183, 0.07);
+}
+
+.canvas-stage::after {
+  inset: 0.75rem;
+  background:
+    linear-gradient(var(--cyan), var(--cyan)) left top / 1.4rem 1px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) left top / 1px 1.4rem no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) right top / 1.4rem 1px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) right top / 1px 1.4rem no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) left bottom / 1.4rem 1px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) left bottom / 1px 1.4rem no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) right bottom / 1.4rem 1px no-repeat,
+    linear-gradient(var(--cyan), var(--cyan)) right bottom / 1px 1.4rem no-repeat;
+  opacity: 0.34;
+}
+
+.device-label {
+  border-color: rgba(101, 225, 215, 0.42);
+  border-radius: 0.375rem;
+  background:
+    linear-gradient(180deg, rgba(16, 39, 47, 0.92), rgba(5, 16, 22, 0.92));
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.045),
+    0 0.35rem 0.875rem rgba(0, 0, 0, 0.26);
+  backdrop-filter: blur(0.55rem) saturate(1.15);
+}
+
+.device-label::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -0.3125rem;
+  width: 0.375rem;
+  height: 0.375rem;
+  transform: translateX(-50%) rotate(45deg);
+  border-right: 1px solid rgba(101, 225, 215, 0.38);
+  border-bottom: 1px solid rgba(101, 225, 215, 0.38);
+  background: rgba(6, 19, 24, 0.94);
+}
+
+.axis-gizmo,
+.canvas-guide-button {
+  border-color: rgba(83, 134, 147, 0.62);
+  background: rgba(5, 16, 22, 0.76);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.035),
+    0 0.35rem 1rem rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(0.65rem) saturate(1.15);
+}
+
+.canvas-guide-button {
+  color: #8ef2e3;
+}
+
+.device-details,
+.notice,
+.guide-dialog {
+  border-color: rgba(73, 126, 138, 0.7);
+  background:
+    linear-gradient(180deg, rgba(79, 189, 184, 0.075), transparent 7rem),
+    rgba(6, 17, 23, 0.96);
+  box-shadow:
+    0 1.25rem 3.5rem rgba(0, 0, 0, 0.44),
+    inset 0 1px rgba(255, 255, 255, 0.035);
+}
+
+.device-tag-row {
+  border-color: rgba(42, 73, 83, 0.76);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0.012));
+}
+
+.device-tag-row:hover {
+  border-color: rgba(89, 230, 209, 0.34);
+  background: linear-gradient(180deg, rgba(43, 115, 108, 0.14), rgba(17, 47, 52, 0.08));
+}
+
+.runtime-topbar {
+  background:
+    linear-gradient(90deg, rgba(89, 230, 209, 0.06), transparent 20%, transparent 78%, rgba(88, 149, 211, 0.045)),
+    linear-gradient(180deg, rgba(17, 31, 39, 0.99), rgba(6, 14, 19, 0.995));
+}
+
+.runtime-clock {
+  color: #9af7e9;
+  text-shadow: 0 0 0.85rem rgba(89, 230, 209, 0.28);
+}
+
+.runtime-screen-stepper {
+  border-color: rgba(78, 125, 139, 0.72);
+  border-radius: 0.5rem;
+  background: rgba(4, 14, 19, 0.86);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.03),
+    0 0.25rem 0.75rem rgba(0, 0, 0, 0.18);
+}
+
+.runtime-page-step {
+  background: linear-gradient(180deg, rgba(17, 42, 51, 0.94), rgba(8, 27, 34, 0.94));
+}
+
+.runtime-value {
+  border-color: rgba(78, 124, 136, 0.72);
+  border-radius: 0.45rem;
+  background:
+    linear-gradient(180deg, rgba(18, 40, 48, 0.94), rgba(7, 21, 27, 0.94));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.035);
+  color: #d5e6e7;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-bar {
+  border-top-color: rgba(57, 93, 105, 0.7);
+  background:
+    linear-gradient(180deg, rgba(13, 29, 37, 0.98), rgba(5, 14, 19, 0.98));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.02);
+}
+
+.guide-head {
+  background:
+    linear-gradient(135deg, rgba(89, 230, 209, 0.105), transparent 54%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.015), transparent);
+}
+
+.guide-tabs,
+.guide-foot {
+  background: rgba(4, 13, 18, 0.86);
+}
+
+.guide-tab.is-active {
+  border-color: rgba(103, 233, 218, 0.66);
+  background: linear-gradient(180deg, rgba(25, 89, 87, 0.68), rgba(10, 43, 47, 0.76));
+  color: #b9fff4;
+}
 
 @media (max-width: 80em) {
   .mox-shell { --left-col: 15.5rem; --right-col: 20.25rem; }

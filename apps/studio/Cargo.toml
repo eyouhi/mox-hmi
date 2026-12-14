@@ -44,6 +44,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
   "mesh_picking",
   "bevy_scene",
   "bevy_gizmos_render",
+  "tonemapping_luts",
   "png",
 ], optional = true }
 dioxus-cli-config = { version = "=0.8.0-alpha.4", optional = true }

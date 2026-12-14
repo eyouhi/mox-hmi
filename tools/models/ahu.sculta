@@ -17,11 +17,11 @@ fr = 0.16 * h            # 叶轮半径
 # 箱体：竖向倒角的外壳。
 body = box(w, d, h)
   | bevel(vertical, 0.02, segs=2)
-  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+  | mat("body", color=(0.17, 0.36, 0.4), metallic=0.22, roughness=0.34)
 
 # 底座、滤网与表冷段凹槽、百叶背板、出风内壁、风机喇叭口、门内板、
 # 顶部检修盖内板、出风短管内壁、表盘面和控制箱外壳。
-dark = [
+dark = ([
   box(1.02 * w, 1.02 * d, 0.14, at=(0, 0, -0.5 * h + 0.05)),
   box(0.13 * w, 0.04, 0.4 * h, at=(-0.42 * w, fy - 0.02, fh)),
   box(0.14 * w, 0.03, 0.34 * h, at=(0, fy - 0.015, fh)),
@@ -47,11 +47,14 @@ dark = [
 ] + [
   cyl(0.0492, 0.006, axis=y, at=(0.045 * w * s, fy - 0.0456, 0.942))
   for s in (-1, 1)
-] | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+] + [
+  box(0.24, 0.26, 0.045, at=((-1 + 2 * (i % 2)) * 0.40 * w, (-1 + 2 * (i // 2)) * 0.39 * d, -0.5 * h - 0.035))
+  for i in range(4)
+]) | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 # 压顶、正背分缝、滤网与表冷段压条、门板、百叶框与防雨罩、
 # 顶部检修盖和控制面板内板。
-trim = [
+trim = ([
   box(1.03 * w, 1.03 * d, 0.1, at=(0, 0, 0.5 * h + 0.03)),
 ] + [
   box(0.03, 0.03, 0.94 * h, at=(sx, fy - 0.012, 0)) for sx in (-0.34 * w, -0.1 * w, 0.1 * w, 0.34 * w)
@@ -74,11 +77,19 @@ trim = [
   box(0.26 * w, 0.04, 0.24 * h, at=(-0.22 * w, fy - 0.02, -0.28 * h)),
   box(0.26 * w, 0.04, 0.6 * h, at=(0.2 * w, ky + 0.03, 0)),
   box(0.26 * w, 0.04, 0.6 * h, at=(-0.2 * w, ky + 0.03, 0)),
-] | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+] + [
+  (box(0.32 * w, 0.018, 0.20 * h, at=(sx * 0.22 * w, fy - 0.034, -0.28 * h)) | bevel(vertical, 0.012))
+  for sx in [-1, 1]
+] + [
+  box(0.94 * w, 0.026, 0.026, at=(0, sy * 0.42 * d, 0.5 * h + 0.20)) for sy in [-1, 1]
+] + [
+  box(0.026, 0.026, 0.22, at=((-1 + 2 * (i % 2)) * 0.43 * w, (-1 + 2 * (i // 2)) * 0.42 * d, 0.5 * h + 0.12))
+  for i in range(4)
+]) | mat("trim", color=(0.07, 0.21, 0.25), metallic=0.34, roughness=0.36)
 
 # 底脚、风机轮缘与防护网罩、门视窗压圈、合页、铭牌、吊耳、
 # 出风法兰板、顶部出风短管和表冷器翅片。
-steel = [
+steel = ([
   box(0.1, 0.1, 0.2, at=(-0.48 * w, -0.48 * d, -0.5 * h + 0.08)),
   box(0.1, 0.1, 0.2, at=(-0.48 * w, 0.48 * d, -0.5 * h + 0.08)),
   box(0.1, 0.1, 0.2, at=(0.48 * w, -0.48 * d, -0.5 * h + 0.08)),
@@ -113,11 +124,21 @@ steel = [
 ] + [
   box(0.012, 0.02, 0.8, at=(-0.2394 + 0.0532 * i, fy - 0.03, fh + 0.0476))
   for i in range(10)
-] | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+] + [
+  cyl(0.032, 0.022, segs=6, at=((-1 + 2 * (i % 2)) * 0.40 * w, (-1 + 2 * (i // 2)) * 0.39 * d, -0.5 * h - 0.006))
+  for i in range(4)
+] + [
+  cyl(0.016, 0.12, axis=z, at=((-1 + 2 * (i // 2)) * 0.22 * w - 0.29, fy - 0.047, -0.28 * h - 0.14 + 0.28 * (i % 2))) for i in range(4)
+] + [
+  cyl(0.014, 0.09, axis=z, at=(0.42 * w - 0.19, fy - 0.052, 0.2 * h + dz)) for dz in [-0.12, 0.12]
+] + [
+  box(0.036, 0.034, 0.030, at=((-1 + 2 * (i % 2)) * 0.43 * w, (-1 + 2 * (i // 2)) * 0.42 * d, 0.5 * h + 0.205))
+  for i in range(4)
+]) | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 风机法兰螺栓圈、防护网圆环与辐条、滤网压条、百叶叶片、
 # 出风法兰螺栓和门把手。
-accent = [
+accent = ([
   cyl(0.02, 0.04, segs=6, axis=y, at=(fx * (floor(i / 8) * 2 - 1) + 0.5286 * cos(2 * pi * (i % 8) / 8), fy - 0.05, fh + 0.5286 * sin(2 * pi * (i % 8) / 8)))
   for i in range(16)
 ] + [
@@ -150,10 +171,18 @@ accent = [
 ] + [
   box(0.9408, 0.02, 0.02) | rot(0, -45 * (i % 4), 0) | move(fx * (floor(i / 4) * 2 - 1), fy - 0.255, fh)
   for i in range(8)
-] | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+] + [
+  box(0.030, 0.018, 0.020, at=((-1 + 2 * (i % 2)) * 0.22 * w + 0.31, fy - 0.048, -0.28 * h + (-1 + 2 * (i // 2)) * 0.080))
+  for i in range(4)
+] + [
+  cyl(0.013, 0.022, segs=6, axis=y, at=(0.42 * w - 0.17 + 0.055 * (i % 4), fy - 0.057, 0.2 * h + (i // 4) * 0.16)) for i in range(12)
+] + [
+  cyl(0.018, 0.026, segs=6, axis=y, at=((-1 + 2 * (i % 2)) * 0.22 * w + 0.34, fy - 0.046, -0.28 * h + (-1 + 2 * (i // 2)) * 0.225))
+  for i in range(4)
+]) | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
 
 # 表冷器铜管、集管和压力表接头。
-copper = [
+copper = ([
   cyl(0.03, 0.504, axis=x, at=(0, fy - 0.032, -0.0448)),
   cyl(0.024, 0.504, axis=x, at=(0, fy - 0.032, 0.02)),
   cyl(0.024, 0.504, axis=x, at=(0, fy - 0.032, 0.084)),
@@ -162,7 +191,11 @@ copper = [
 ] + [
   cyl(0.0132, 0.042, axis=z, at=(0.045 * w * s, fy - 0.03, 0.87))
   for s in (-1, 1)
-] | mat("copper", color=(0.78, 0.47, 0.26), metallic=0.55, roughness=0.3)
+] + [
+  torus(0.056, 0.010, segs=24, rings=6) | move(sx * 0.27, fy - 0.032, 0.020) for sx in [-1, 1]
+] + [
+  box(0.104, 0.018, 0.014) | rot(0, 45, 0) | move(sx * 0.27, fy - 0.032, 0.020) for sx in [-1, 1]
+]) | mat("copper", color=(0.82, 0.49, 0.28), metallic=0.8, roughness=0.22)
 
 # 表冷段视窗和门观察窗玻璃。
 glass = [
@@ -173,10 +206,13 @@ glass = [
 ] + [
   cyl(0.0516, 0.0036, axis=y, at=(0.045 * w * s, fy - 0.0516, 0.942))
   for s in (-1, 1)
-] | mat("glass", color=(0.75, 0.92, 0.95), alpha=0.35, metallic=0.0, roughness=0.08)
+] | mat("glass", color=(0.62, 0.88, 0.94), alpha=0.28, metallic=0.0, roughness=0.045, transmission=0.55)
 
 # 控制面板：发光屏、三色指示灯、急停按钮、压力表指针。
-screen = box(0.2496, 0.02, 0.188, at=(0.42 * w - 0.0864, fy - 0.067, 0.2 * h + 0.0717))
+screen = ([box(0.2496, 0.02, 0.188, at=(0.42 * w - 0.0864, fy - 0.067, 0.2 * h + 0.0717))]
+  + [box(0.140, 0.006, 0.012, at=(0.42 * w - 0.105, fy - 0.081, 0.2 * h + 0.100))]
+  + [box(0.105, 0.006, 0.010, at=(0.42 * w - 0.088, fy - 0.081, 0.2 * h + 0.076))]
+  + [box(0.075, 0.006, 0.010, at=(0.42 * w - 0.073, fy - 0.081, 0.2 * h + 0.052))])
   | mat("screen", color=(0.12, 0.78, 0.72), emissive=(0.12, 0.78, 0.72), emissive_strength=1.6)
 
 led_green = cyl(0.02688, 0.02, axis=y, at=(0.42 * w - 0.1632, fy - 0.069, 0.2 * h - 0.1075))
@@ -188,8 +224,22 @@ led_amber = cyl(0.02688, 0.02, axis=y, at=(0.42 * w - 0.0864, fy - 0.069, 0.2 * 
 led_blue = cyl(0.02688, 0.02, axis=y, at=(0.42 * w - 0.0096, fy - 0.069, 0.2 * h - 0.1075))
   | mat("led_blue", color=(0.3, 0.75, 1.0), emissive=(0.3, 0.75, 1.0), emissive_strength=2.2)
 
-warning = cyl(0.05376, 0.02, axis=y, at=(0.42 * w + 0.144, fy - 0.062, 0.2 * h - 0.0896))
-  | mat("warning", color=(0.9, 0.72, 0.16), metallic=0.12, roughness=0.48)
+warning = ([cyl(0.05376, 0.02, axis=y, at=(0.42 * w + 0.144, fy - 0.062, 0.2 * h - 0.0896))]
+  + [box(0.20, 0.018, 0.026, at=(-0.30 * w + 0.30 * w * i, fy - 0.042, -0.42 * h)) for i in range(3)]
+  + [box(0.18, 0.018, 0.028, at=(-0.31 * w + 0.31 * w * i, ky + 0.040, -0.44 * h)) for i in range(3)]
+  + [box(0.18, 0.010, 0.060, at=(0.42 * w - 0.0864, fy - 0.082, 0.2 * h + 0.135))])
+  | mat("warning", color=(0.96, 0.69, 0.16), metallic=0.25, roughness=0.34)
+
+# 减振垫、门视窗密封与顶部检修盖密封条。
+rubber = ([
+  box(0.26, 0.28, 0.025, at=(sx * 0.40 * w, sy * 0.39 * d, -0.5 * h - 0.068)) | bevel(vertical, 0.006)
+  for (sx, sy) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]
+]
+  + [torus(0.138, 0.012, segs=32, rings=8) | rot(90, 0, 0) | move(fx * s, fy - 0.070, fh) for s in (-1, 1)]
+  + [box(0.86, 0.018, 0.018, at=(0, fy - 0.006, 0.5 * h + 0.090))]
+  + [box(0.018, 0.86, 0.018, at=(sx * 0.50 * w, 0, 0.5 * h + 0.090)) for sx in [-1, 1]]
+  + [torus(fr + 0.014, 0.012, segs=44, rings=8) | rot(90, 0, 0) | move(fx * s, fy - 0.060, fh) for s in (-1, 1)])
+  | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
 
 led_red = ([cyl(0.03584, 0.035, axis=y, at=(0.42 * w + 0.144, fy - 0.08, 0.2 * h - 0.0896))]
   + [box(0.0054, 0.0036, 0.042) | rot(0, 34.4, 0) | move(0.045 * w * s + 0.0096, fy - 0.0498, 0.942 + 0.0096) for s in (-1, 1)])
@@ -197,13 +247,17 @@ led_red = ([cyl(0.03584, 0.035, axis=y, at=(0.42 * w + 0.144, fy - 0.08, 0.2 * h
 
 # 送风机叶轮：轮毂、六片带扭角的叶片和外缘环，绕 Bevy Z 轴（sculta Y）转动。
 rotor_z = ([cyl(0.075, 0.06, axis=y, at=(fx, fy - 0.17, fh))]
+  + [cyl(0.024, 0.20, axis=y, at=(fx, fy - 0.09, fh))]
+  + [cyl(0.014, 0.026, segs=6, axis=y, at=(fx + 0.052 * cos(2 * pi * i / 6), fy - 0.207, fh + 0.052 * sin(2 * pi * i / 6))) for i in range(6)]
   + [box(0.30, 0.10, 0.014) | move(0.225, 0, 0) | rot(22, 0, 0) | rot(0, 60 * i, 0) | move(fx, fy - 0.17, fh) for i in range(6)]
   + [torus(0.36, 0.01, segs=48, rings=8) | rot(90, 0, 0) | move(fx, fy - 0.17, fh)])
   | pivot((fx, fy - 0.17, fh))
-  | mat("blade", color=(0.2, 0.62, 0.64), metallic=0.55, roughness=0.3)
+  | mat("blade", color=(0.22, 0.68, 0.7), metallic=0.7, roughness=0.22)
 
 rotor_z_2 = ([cyl(0.075, 0.06, axis=y, at=(-fx, fy - 0.17, fh))]
+  + [cyl(0.024, 0.20, axis=y, at=(-fx, fy - 0.09, fh))]
+  + [cyl(0.014, 0.026, segs=6, axis=y, at=(-fx + 0.052 * cos(2 * pi * i / 6), fy - 0.207, fh + 0.052 * sin(2 * pi * i / 6))) for i in range(6)]
   + [box(0.30, 0.10, 0.014) | move(0.225, 0, 0) | rot(22, 0, 0) | rot(0, 60 * i, 0) | move(-fx, fy - 0.17, fh) for i in range(6)]
   + [torus(0.36, 0.01, segs=48, rings=8) | rot(90, 0, 0) | move(-fx, fy - 0.17, fh)])
   | pivot((-fx, fy - 0.17, fh))
-  | mat("blade", color=(0.2, 0.62, 0.64), metallic=0.55, roughness=0.3)
+  | mat("blade", color=(0.22, 0.68, 0.7), metallic=0.7, roughness=0.22)

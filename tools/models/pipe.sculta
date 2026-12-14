@@ -20,7 +20,7 @@ gz = R + gr * 1.1        # 压力表中心高度
 
 # 管身：本体圆柱。材质 body，运行时按节点颜色整体改色。
 stretch_x = cyl(R, L, segs=48, axis=x)
-  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+  | mat("body", color=(0.17, 0.36, 0.4), metallic=0.22, roughness=0.34)
 
 # 保温段：套管、两端收口斜面和金属护壳环。随长度一起拉长。
 stretch_x_2 = (
@@ -35,12 +35,14 @@ stretch_x_3 = (
   + [pipe(ir + 0.004, ir - 0.008, 0.018, segs=40) | rot(0, 90, 0) | move((1 - 2 * i) * (il / 2 - 0.009), 0, 0) for i in range(2)]
   + [cone(R + 0.014, R, 0.024) | rot(0, 90, 0) | move(half - 0.05, 0, 0)]
   + [cone(R, R + 0.014, 0.024) | rot(0, 90, 0) | move(-half + 0.05, 0, 0)]
+  + [torus(ir + 0.005, 0.0045, segs=48, rings=6) | rot(0, 90, 0) | move(0, 0, 0)]
+  + [box(0.42, 0.004, 0.006, at=(0, -ir - 0.001, 0))]
   + [
     box(0.17, 0.006, 0.052, at=(0.62, -R - 0.003, 0)),
     box(0.13, 0.003, 0.008, at=(0.605, -R - 0.0075, 0.011)),
     box(0.09, 0.003, 0.008, at=(0.6, -R - 0.0075, -0.011)),
   ])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 环焊缝与底部排污阀（阀体、六角接头、阀盖）。
 stretch_x_4 = (
@@ -49,15 +51,26 @@ stretch_x_4 = (
     cyl(0.026, 0.02, segs=6, at=(0, 0, -R - 0.006)),
     cyl(0.018, 0.10, at=(0, 0, -R - 0.009)),
     cyl(0.024, 0.014, segs=6, at=(0, 0, -R - 0.062)),
+    torus(0.040, 0.006, segs=24, rings=6) | move(0, 0, -R - 0.080),
+    box(0.070, 0.014, 0.010) | rot(0, 45, 0) | move(0, 0, -R - 0.080),
+    cyl(0.014, 0.090, axis=z, at=(-wx, 0, R + 0.030)),
+    cyl(0.022, 0.018, segs=6, at=(-wx, 0, R + 0.075)),
   ])
-  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+  | mat("trim", color=(0.07, 0.21, 0.25), metallic=0.34, roughness=0.36)
 
 # 流向箭头：杆身与锥头，指向 +X。
 stretch_x_5 = [
   box(0.30, 0.0396, 0.012, at=(ax, 0, R + 0.004)),
   cone(0.0288, 0.0015, 0.054) | rot(0, 90, 0) | move(ax + 0.177, 0, R + 0.004),
 ]
-  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
+
+# 管夹、吊耳、抱箍螺栓和顶部保温层压条，使管道从任意角度看都有支撑五金。
+stretch_x_6 = (
+  [torus(ir + 0.016, 0.016, segs=48, rings=8) | rot(0, 90, 0) | move((1 - 2 * i) * 0.34 * L, 0, 0) for i in range(2)]
+  + [box(0.070, 0.050, 0.070, at=((1 - 2 * i) * 0.34 * L, 0, -ir - 0.048)) | bevel(vertical, 0.008) for i in range(2)]
+  + [cyl(0.012, 0.055, axis=z, at=((1 - 2 * (i // 2)) * 0.34 * L, -0.022 * (i % 2 - 0.5), ir + 0.048), segs=6) for i in range(4)])
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
 
 # 两端法兰：盘体、密封凸面。pivot 落在法兰平面上，运行时平移到管端。
 end_neg_x = [
@@ -65,14 +78,14 @@ end_neg_x = [
   cyl(0.60 * D, 0.014, segs=40, axis=x, at=(-half - 0.038, 0, 0)),
 ]
   | pivot((-half, 0, 0))
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 end_pos_x = [
   cyl(0.74 * D, 0.062, segs=40, axis=x, at=(half, 0, 0)),
   cyl(0.60 * D, 0.014, segs=40, axis=x, at=(half + 0.038, 0, 0)),
 ]
   | pivot((half, 0, 0))
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 法兰螺栓：螺母、垫圈与露出的螺栓头。
 end_neg_x_1 = (
@@ -80,14 +93,31 @@ end_neg_x_1 = (
   + [cyl(0.0095, 0.022, segs=6, axis=x, at=(-half - 0.056, 0.8 * 0.74 * D * cos(2 * pi * i / 8), 0.8 * 0.74 * D * sin(2 * pi * i / 8))) for i in range(8)]
   + [cyl(0.0095, 0.02, segs=6, axis=x, at=(-half + 0.038, 0.8 * 0.74 * D * cos(2 * pi * i / 8), 0.8 * 0.74 * D * sin(2 * pi * i / 8))) for i in range(8)])
   | pivot((-half, 0, 0))
-  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
 
 end_pos_x_1 = (
   [cyl(0.012, 0.006, axis=x, at=(half + 0.042, 0.8 * 0.74 * D * cos(2 * pi * i / 8), 0.8 * 0.74 * D * sin(2 * pi * i / 8))) for i in range(8)]
   + [cyl(0.0095, 0.022, segs=6, axis=x, at=(half + 0.056, 0.8 * 0.74 * D * cos(2 * pi * i / 8), 0.8 * 0.74 * D * sin(2 * pi * i / 8))) for i in range(8)]
   + [cyl(0.0095, 0.02, segs=6, axis=x, at=(half - 0.038, 0.8 * 0.74 * D * cos(2 * pi * i / 8), 0.8 * 0.74 * D * sin(2 * pi * i / 8))) for i in range(8)])
   | pivot((half, 0, 0))
-  | mat("accent", color=(0.24, 0.58, 0.6), metallic=0.55, roughness=0.3)
+  | mat("accent", color=(0.25, 0.62, 0.61), metallic=0.72, roughness=0.24)
+
+end_neg_x_2 = cyl(0.69 * D, 0.010, segs=48, axis=x, at=(-half - 0.045, 0, 0))
+  | pivot((-half, 0, 0))
+  | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
+
+end_pos_x_2 = cyl(0.69 * D, 0.010, segs=48, axis=x, at=(half + 0.045, 0, 0))
+  | pivot((half, 0, 0))
+  | mat("rubber", color=(0.03, 0.045, 0.05), metallic=0.0, roughness=0.92)
+
+# 高可见度识别色环和另一侧的流向箭头。
+stretch_x_7 = (
+  [
+    torus(ir + 0.008, 0.010, segs=48, rings=8) | rot(0, 90, 0) | move(-0.13 * L, 0, 0),
+    torus(ir + 0.008, 0.010, segs=48, rings=8) | rot(0, 90, 0) | move(0.17 * L, 0, 0),
+  ]
+)
+  | mat("warning", color=(0.96, 0.69, 0.16), metallic=0.25, roughness=0.34)
 
 # 压力表：表壳、压边、表盘、指针、玻璃和铜接管。
 gauge_case = (
@@ -95,13 +125,13 @@ gauge_case = (
   + [torus(gr - 0.004, 0.0045, segs=40, rings=6) | rot(90, 0, 0) | move(gx, -0.0145, gz)]
   + [cyl(0.02, 0.02, segs=6, at=(gx, 0, gz - gr - 0.006))])
   | pivot((gx, 0, gz))
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 gauge_face = (
   [cyl(gr * 0.82, 0.0054, segs=40, axis=y, at=(gx, -0.0135, gz))]
   + [box(0.0035, 0.003, 0.009) | rot(0, 35 + 22 * i, 0) | move(gx + 0.033 * sin((35 + 22 * i) * pi / 180), -0.0175, gz + 0.033 * cos((35 + 22 * i) * pi / 180)) for i in range(6)])
   | pivot((gx, 0, gz))
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 needle = box(0.0049, 0.0032, 0.0378) | rot(0, 34.4, 0) | move(gx + 0.0086, -0.0178, gz + 0.0086)
   | pivot((gx, 0, gz))
@@ -109,10 +139,10 @@ needle = box(0.0049, 0.0032, 0.0378) | rot(0, 34.4, 0) | move(gx + 0.0086, -0.01
 
 gauge_glass = cyl(gr * 0.84, 0.0032, segs=40, axis=y, at=(gx, -0.0194, gz))
   | pivot((gx, 0, gz))
-  | mat("glass", color=(0.75, 0.92, 0.95), alpha=0.35, metallic=0.0, roughness=0.08)
+  | mat("glass", color=(0.62, 0.88, 0.94), alpha=0.28, metallic=0.0, roughness=0.045, transmission=0.55)
 
 stem = (
   [cyl(0.0119, 0.0378, segs=32, at=(gx, 0, R - 0.0054))]
   + [cyl(0.018, 0.012, segs=6, at=(gx, 0, R + 0.006))])
   | pivot((gx, 0, R))
-  | mat("copper", color=(0.78, 0.47, 0.26), metallic=0.55, roughness=0.3)
+  | mat("copper", color=(0.82, 0.49, 0.28), metallic=0.8, roughness=0.22)

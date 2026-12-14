@@ -27,9 +27,14 @@ dark = ([
     cyl(0.007, 0.006, axis=y, at=(0, -0.0432, -0.085)),                 # 复位钥匙孔
     box(0.088, 0.003, 0.0035, at=(-0.0224, -0.0487, 0.0720)),           # 标识牌刻线
     box(0.062, 0.003, 0.0035, at=(-0.0224, -0.0487, 0.0792)),
+    box(0.074, 0.003, 0.0035, at=(-0.0294, -0.0487, 0.0648)),
+    box(0.050, 0.003, 0.0035, at=(-0.0414, -0.0487, 0.0576)),
   ]
-  + [box(0.170, 0.030, 0.006, at=(0, -0.0320, -0.107))])
-  | mat("dark", color=(0.035, 0.09, 0.105), metallic=0.12, roughness=0.48)
+  + [box(0.170, 0.030, 0.006, at=(0, -0.0320, -0.107))]
+  + [box(0.175, 0.006, 0.020, at=(0, -0.0454, -0.103))]
+  + [box(0.004, 0.004, 0.201, at=(sx * 0.102, -0.0452, 0)) for sx in [-1, 1]]
+  + [box(0.208, 0.004, 0.004, at=(0, -0.0452, sz * 0.103)) for sz in [-1, 1]])
+  | mat("dark", color=(0.025, 0.065, 0.078), metallic=0.28, roughness=0.42)
 
 # 背板与墙面之间的橡胶密封垫。
 gasket = box(1.01 * pw, 0.004, 1.01 * pw, at=(0, py - 0.5 * pt - 0.002, 0)) | bevel(all, 0.0015)
@@ -39,30 +44,41 @@ gasket = box(1.01 * pw, 0.004, 1.01 * pw, at=(0, py - 0.5 * pt - 0.002, 0)) | be
 shell = box(bw, bd, bw)
   | bevel(vertical, 0.012, segs=2)
   | cut(box(0.236, 0.018, 0.236, at=(0, -0.039, 0)))
-  | mat("body", color=(0.192, 0.314, 0.353), metallic=0.12, roughness=0.48)
+  | mat("body", color=(0.17, 0.36, 0.4), metallic=0.22, roughness=0.34)
 
 # 面板：带倒角的内嵌面板和面板边缘的浅槽。
 panel = ([box(pw2, pt2, pw2, at=(0, fy, 0)) | bevel(vertical, 0.004, segs=2)]
-  + [box(pw2 + 0.014, 0.008, pw2 + 0.014, at=(0, -0.0340, 0)) | bevel(vertical, 0.003, segs=1)])
-  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+  + [box(pw2 + 0.014, 0.008, pw2 + 0.014, at=(0, -0.0340, 0)) | bevel(vertical, 0.003, segs=1)]
+  + [box(0.58 * s, 0.004, 0.030 * s, at=(-0.05 * s, -0.0460, 0.335 * s)) | bevel(all, 0.002)]
+  + [box(0.60 * s, 0.004, 0.026 * s, at=(-0.02 * s, -0.0460, -0.325 * s)) | bevel(all, 0.002)])
+  | mat("trim", color=(0.07, 0.21, 0.25), metallic=0.34, roughness=0.36)
 
 # 按钮护圈：钢制圆环和六颗固定螺钉。
 bezel = ([pipe(rf, 0.82 * rf, 0.03 * s) | rot(90, 0, 0) | move(0, -0.0462, -0.0168)]
-  + [cyl(0.0055, 0.010, segs=6, axis=y, at=(rf * 0.92 * cos(2 * pi * i / 6), -0.0462, -0.0168 + rf * 0.92 * sin(2 * pi * i / 6))) for i in range(6)])
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  + [cyl(0.0055, 0.010, segs=6, axis=y, at=(rf * 0.92 * cos(2 * pi * i / 6), -0.0500, -0.0168 + rf * 0.92 * sin(2 * pi * i / 6))) for i in range(6)]
+  + [torus(rf * 1.06, 0.006, segs=32, rings=8) | rot(90, 0, 0) | move(0, -0.0472, -0.0168)])
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 按压片：黄色大按钮、中心推板和按压行程台阶。
 button = ([cyl(rb, 0.05 * s, axis=y, at=(0, -0.0504, -0.0168))]
   + [cyl(0.84 * rb, 0.004, axis=y, at=(0, -0.0576, -0.0168))])
-  | mat("warning", color=(0.9, 0.72, 0.16), metallic=0.12, roughness=0.48)
+  | mat("warning", color=(0.96, 0.69, 0.16), metallic=0.25, roughness=0.34)
 
 # 标识牌：钢制铭牌。
-label = box(0.4 * s, 0.012 * s, 0.07 * s, at=(-0.08 * s, -0.0452, 0.27 * s))
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+label = ([box(0.4 * s, 0.012 * s, 0.07 * s, at=(-0.08 * s, -0.0452, 0.27 * s))]
+  + [cyl(0.006, 0.004, segs=6, axis=y, at=(-0.235 * s, -0.0500, 0.27 * s))]
+  + [cyl(0.006, 0.004, segs=6, axis=y, at=(0.075 * s, -0.0500, 0.27 * s))])
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
 
 # 面板四角螺钉。
 screws = [cyl(0.0060, 0.004, segs=6, axis=y, at=(sx * 0.098, -0.0455, sz * 0.098)) for (sx, sz) in [(-1, -1), (1, -1), (-1, 1), (1, 1)]]
-  | mat("steel", color=(0.55, 0.67, 0.69), metallic=0.55, roughness=0.3)
+  | mat("steel", color=(0.62, 0.74, 0.76), metallic=0.78, roughness=0.2)
+
+# 可上掀的透明防护罩、上沿铰链和拉片，避免把真实手报做成裸露按钮。
+glass = ([box(0.46 * s, 0.004 * s, 0.44 * s, at=(0, -0.0670, -0.0168)) | bevel(all, 0.002)]
+  + [box(0.080 * s, 0.010 * s, 0.020 * s, at=(0, -0.0690, -0.242 * s))]
+  + [cyl(0.012 * s, 0.44 * s, axis=x, at=(0, -0.0625, 0.050 * s))])
+  | mat("glass", color=(0.62, 0.88, 0.94), alpha=0.28, metallic=0.0, roughness=0.045, transmission=0.55)
 
 # 报警指示灯：面板右上角的红色灯罩和护圈。
 lamp = ([sphere(0.045 * s, segs=20, rings=12) | move(ly, -0.0448, ly)]
@@ -76,5 +92,10 @@ conduit = [
   cyl(0.026, 0.010, at=(0, 0.08 * s, cy - 0.5 * cl + 0.016)),
   cyl(0.019, 0.018, at=(0, 0.08 * s, cy + 0.5 * cl - 0.020)),
   torus(0.017, 0.004) | move(0, 0.08 * s, cy - 0.5 * cl + 0.052),
-]
-  | mat("trim", color=(0.09, 0.23, 0.26), metallic=0.12, roughness=0.48)
+  box(0.120 * s, 0.026 * s, 0.035 * s, at=(0, 0.08 * s, cy - 0.5 * cl + 0.115)),
+] + [cyl(0.008, 0.012, segs=6, at=(sx * 0.045 * s, 0.08 * s - 0.020 * s, cy - 0.5 * cl + 0.115)) for sx in [-1, 1]]
+  | mat("trim", color=(0.07, 0.21, 0.25), metallic=0.34, roughness=0.36)
+
+# 低功耗巡检灯，帮助区分已接线手报和普通按钮盒。
+led_green = cyl(0.018 * s, 0.006 * s, axis=y, at=(-0.22 * s, -0.0460, 0.32 * s))
+  | mat("led_green", color=(0.2, 0.95, 0.75), emissive=(0.2, 0.95, 0.75), emissive_strength=2.2)

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 重新生成 3D 设备的精细 GLB 模型。
-# 依赖 sculta CLI：cargo install --git https://github.com/wrong-nebula/sculta sculta-cli
+# 依赖 sculta CLI 0.4.7：
+# cargo install --git https://github.com/wrong-nebula/sculta.git --tag v0.4.7 --locked --force sculta-cli
 # 用法：tools/models/build.sh [预览图输出目录]
 set -euo pipefail
 
