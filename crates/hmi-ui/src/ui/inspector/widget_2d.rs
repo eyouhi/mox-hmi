@@ -458,6 +458,10 @@ pub(super) fn Widget2DEditor(screen_id: String, node: UiNode) -> Element {
                     option { value: "manual-call-point", "手动报警按钮" }
                     option { value: "fire-hydrant", "消火栓" }
                     option { value: "turnstile", "闸机" }
+                    option { value: "air-curtain", "风幕机" }
+                    option { value: "precision-ac", "精密空调" }
+                    option { value: "water-tank", "不锈钢水箱" }
+                    option { value: "transformer", "干式变压器" }
                 }
             }
             TextField {

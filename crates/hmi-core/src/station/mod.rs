@@ -82,6 +82,10 @@ enum SceneKind {
     ManualCallPoint,
     FireHydrant,
     Turnstile,
+    AirCurtain,
+    PrecisionAc,
+    WaterTank,
+    Transformer,
 }
 
 #[derive(Clone, Copy)]

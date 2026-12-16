@@ -12,16 +12,49 @@ use hmi_core::{
 };
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LeftWorkspace {
+    Content,
+    Data,
+}
+
 #[component]
 pub fn LeftPanel() -> Element {
     let _ = bridge::DOCUMENT_REVISION();
     let _ = bridge::ACTIVE_SCREEN();
     let _ = bridge::SELECTED_NODE();
+    let mut workspace = use_signal(|| LeftWorkspace::Content);
+    let tag_count = bridge::tag_definitions().len();
     rsx! {
         aside { class: "left-panel", "data-testid": "left-panel", aria_label: "工程结构",
             ScreenTree {}
-            ComponentPalette {}
-            TagPanel {}
+            div {
+                class: "left-workspace-tabs",
+                role: "group",
+                aria_label: "左侧工作区",
+                button {
+                    class: if workspace() == LeftWorkspace::Content { "left-workspace-tab is-active" } else { "left-workspace-tab" },
+                    r#type: "button",
+                    "data-testid": "left-tab-content",
+                    aria_pressed: if workspace() == LeftWorkspace::Content { "true" } else { "false" },
+                    onclick: move |_| workspace.set(LeftWorkspace::Content),
+                    "组件库"
+                }
+                button {
+                    class: if workspace() == LeftWorkspace::Data { "left-workspace-tab is-active" } else { "left-workspace-tab" },
+                    r#type: "button",
+                    "data-testid": "left-tab-data",
+                    aria_pressed: if workspace() == LeftWorkspace::Data { "true" } else { "false" },
+                    onclick: move |_| workspace.set(LeftWorkspace::Data),
+                    "数据点位"
+                    span { class: "workspace-tab-count", "{tag_count}" }
+                }
+            }
+            if workspace() == LeftWorkspace::Content {
+                ComponentPalette {}
+            } else {
+                TagPanel {}
+            }
         }
     }
 }
@@ -67,6 +100,7 @@ fn ScreenTree() -> Element {
         .screens
         .first()
         .map(|screen| screen.id().to_string());
+    let active_node_count = active_nodes.len();
 
     let effect_rows = Rc::clone(&row_mounted);
     use_effect(move || {
@@ -302,6 +336,10 @@ fn ScreenTree() -> Element {
                 }
             }
 
+            div { class: "node-list-heading",
+                span { class: "eyebrow", "当前画面节点" }
+                span { class: "node-count", "{active_node_count}" }
+            }
             ul {
                 key: "{active_id}",
                 class: "node-list",
@@ -499,11 +537,14 @@ fn ComponentPalette() -> Element {
             div { class: "section-heading compact",
                 div {
                     div { class: "eyebrow", "组件库" }
-                    h2 { class: "section-title", if is_two_d { "2D 图元" } else { "3D 设备" } }
+                    h2 { class: "section-title",
+                        if is_two_d { "2D 图元 · 24" } else { "3D 设备 · 18" }
+                    }
                 }
             }
-            div { class: "palette-grid",
-                if is_two_d {
+            if is_two_d {
+                PaletteCategory { label: "基础图元" }
+                div { class: "palette-grid",
                     PaletteButton { test_id: "add-panel", label: "面板", glyph: "▦", kind: "panel" }
                     PaletteButton { test_id: "add-label", label: "文本", glyph: "T", kind: "label" }
                     PaletteButton { test_id: "add-value-card", label: "数值卡", glyph: "123", kind: "value-card" }
@@ -512,29 +553,55 @@ fn ComponentPalette() -> Element {
                     PaletteButton { test_id: "add-button", label: "按钮", glyph: "◉", kind: "button" }
                     PaletteButton { test_id: "add-page-link", label: "页面跳转", glyph: "↗", kind: "page-link" }
                     PaletteButton { test_id: "add-pipe", label: "管线", glyph: "┄", kind: "pipe" }
+                }
+                PaletteCategory { label: "暖通空调" }
+                div { class: "palette-grid",
                     PaletteButton { test_id: "add-equipment-symbol", label: "风机", glyph: "◇", kind: "equipment" }
-                    PaletteButton { test_id: "add-2d-pump", label: "水泵", glyph: "⊙", kind: "pump" }
                     PaletteButton { test_id: "add-2d-ahu", label: "AHU", glyph: "▩", kind: "ahu" }
-                    PaletteButton { test_id: "add-2d-valve", label: "阀门", glyph: "◈", kind: "valve" }
+                    PaletteButton { test_id: "add-2d-precision-ac", label: "精密空调", glyph: "▥", kind: "precision-ac" }
+                    PaletteButton { test_id: "add-2d-air-curtain", label: "风幕机", glyph: "≡", kind: "air-curtain" }
                     PaletteButton { test_id: "add-2d-chiller", label: "冷机", glyph: "▥", kind: "chiller" }
                     PaletteButton { test_id: "add-2d-cooling-tower", label: "冷却塔", glyph: "⌂", kind: "cooling-tower" }
                     PaletteButton { test_id: "add-2d-heat-exchanger", label: "换热器", glyph: "≋", kind: "heat-exchanger" }
+                    PaletteButton { test_id: "add-2d-valve", label: "阀门", glyph: "◈", kind: "valve" }
+                }
+                PaletteCategory { label: "水系统" }
+                div { class: "palette-grid",
+                    PaletteButton { test_id: "add-2d-pump", label: "水泵", glyph: "⊙", kind: "pump" }
+                    PaletteButton { test_id: "add-2d-water-tank", label: "不锈钢水箱", glyph: "◍", kind: "water-tank" }
+                }
+                PaletteCategory { label: "电气 · 消防 · 通行" }
+                div { class: "palette-grid",
                     PaletteButton { test_id: "add-2d-control-cabinet", label: "控制柜", glyph: "▤", kind: "control-cabinet" }
+                    PaletteButton { test_id: "add-2d-transformer", label: "变压器", glyph: "⊞", kind: "transformer" }
                     PaletteButton { test_id: "add-2d-smoke-detector", label: "烟感", glyph: "◎", kind: "smoke-detector" }
                     PaletteButton { test_id: "add-2d-manual-call-point", label: "手报", glyph: "▣", kind: "manual-call-point" }
                     PaletteButton { test_id: "add-2d-fire-hydrant", label: "消火栓", glyph: "◧", kind: "fire-hydrant" }
                     PaletteButton { test_id: "add-2d-turnstile", label: "闸机", glyph: "◫", kind: "turnstile" }
-                } else {
+                }
+            } else {
+                PaletteCategory { label: "暖通空调" }
+                div { class: "palette-grid",
                     PaletteButton { test_id: "add-ahu", label: "AHU", glyph: "▣", kind: "ahu" }
                     PaletteButton { test_id: "add-fan", label: "风机", glyph: "◌", kind: "fan" }
-                    PaletteButton { test_id: "add-pump", label: "水泵", glyph: "⊙", kind: "pump" }
-                    PaletteButton { test_id: "add-duct", label: "风管", glyph: "▤", kind: "duct" }
-                    PaletteButton { test_id: "add-pipe-3d", label: "水管", glyph: "━", kind: "pipe-3d" }
-                    PaletteButton { test_id: "add-valve", label: "阀门", glyph: "◎", kind: "valve" }
+                    PaletteButton { test_id: "add-precision-ac", label: "精密空调", glyph: "▥", kind: "precision-ac" }
+                    PaletteButton { test_id: "add-air-curtain", label: "风幕机", glyph: "≡", kind: "air-curtain" }
                     PaletteButton { test_id: "add-chiller", label: "冷机", glyph: "▥", kind: "chiller" }
                     PaletteButton { test_id: "add-cooling-tower", label: "冷却塔", glyph: "⌂", kind: "cooling-tower" }
                     PaletteButton { test_id: "add-heat-exchanger", label: "换热器", glyph: "≋", kind: "heat-exchanger" }
+                    PaletteButton { test_id: "add-duct", label: "风管", glyph: "▤", kind: "duct" }
+                }
+                PaletteCategory { label: "水系统" }
+                div { class: "palette-grid",
+                    PaletteButton { test_id: "add-pump", label: "水泵", glyph: "⊙", kind: "pump" }
+                    PaletteButton { test_id: "add-pipe-3d", label: "水管", glyph: "━", kind: "pipe-3d" }
+                    PaletteButton { test_id: "add-valve", label: "阀门", glyph: "◎", kind: "valve" }
+                    PaletteButton { test_id: "add-water-tank", label: "不锈钢水箱", glyph: "◍", kind: "water-tank" }
+                }
+                PaletteCategory { label: "电气 · 消防 · 通行" }
+                div { class: "palette-grid",
                     PaletteButton { test_id: "add-control-cabinet", label: "控制柜", glyph: "▤", kind: "control-cabinet" }
+                    PaletteButton { test_id: "add-transformer", label: "变压器", glyph: "⊞", kind: "transformer" }
                     PaletteButton { test_id: "add-smoke-detector", label: "烟感", glyph: "◎", kind: "smoke-detector" }
                     PaletteButton { test_id: "add-manual-call-point", label: "手报", glyph: "▣", kind: "manual-call-point" }
                     PaletteButton { test_id: "add-fire-hydrant", label: "消火栓", glyph: "◧", kind: "fire-hydrant" }
@@ -544,6 +611,15 @@ fn ComponentPalette() -> Element {
             if gamepad_connected {
                 p { class: "panel-gamepad-hint", "手柄：Options → 添加组件，↑↓ 选择，× 添加" }
             }
+        }
+    }
+}
+
+#[component]
+fn PaletteCategory(label: &'static str) -> Element {
+    rsx! {
+        div { class: "palette-category",
+            span { "{label}" }
         }
     }
 }

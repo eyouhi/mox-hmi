@@ -11,6 +11,11 @@ use hmi_core::{DeviceModel, Screen};
 const THREE_D_FOCUS_EDGE_INSET: f32 = 4.0;
 const THREE_D_FOCUS_MIN_HEIGHT: f32 = 0.5;
 const THREE_D_FOCUS_MAX_HEIGHT: f32 = 6.0;
+const THREE_D_PITCH_MIN: f32 = 0.16;
+const THREE_D_PITCH_MAX: f32 = 1.28;
+const THREE_D_DISTANCE_MIN: f32 = 7.0;
+const THREE_D_DISTANCE_MAX: f32 = 22.0;
+const THREE_D_PAN_STEP: f32 = 1.25;
 
 #[derive(Resource, Debug, Clone)]
 pub struct OrbitCamera {
@@ -23,10 +28,10 @@ pub struct OrbitCamera {
 impl Default for OrbitCamera {
     fn default() -> Self {
         Self {
-            yaw: -0.65,
-            pitch: 0.48,
-            distance: 15.0,
-            focus: Vec3::new(0.0, 1.4, 0.0),
+            yaw: -0.64,
+            pitch: 0.58,
+            distance: 16.0,
+            focus: Vec3::new(0.0, 1.2, 0.0),
         }
     }
 }
@@ -40,6 +45,53 @@ pub struct CameraSync {
 impl OrbitCamera {
     pub fn reset(&mut self) {
         *self = Self::default();
+    }
+
+    fn constrain(&mut self) {
+        self.clamp_focus();
+        self.pitch = self.pitch.clamp(THREE_D_PITCH_MIN, THREE_D_PITCH_MAX);
+        self.distance = self
+            .distance
+            .clamp(THREE_D_DISTANCE_MIN, THREE_D_DISTANCE_MAX);
+    }
+
+    fn apply_preset(&mut self, preset: crate::bridge::CameraPreset3D) {
+        match preset {
+            crate::bridge::CameraPreset3D::Overview => *self = Self::default(),
+            crate::bridge::CameraPreset3D::Top => {
+                self.yaw = 0.0;
+                self.pitch = THREE_D_PITCH_MAX;
+                self.distance = 18.0;
+                self.focus = Vec3::new(0.0, 0.8, 0.0);
+            }
+            crate::bridge::CameraPreset3D::Front => {
+                self.yaw = 0.0;
+                self.pitch = 0.3;
+                self.distance = 15.5;
+                self.focus = Vec3::new(0.0, 1.4, 0.0);
+            }
+        }
+        self.constrain();
+    }
+
+    fn step_orbit(&mut self, yaw_delta: f32, pitch_delta: f32) {
+        self.yaw += yaw_delta;
+        self.pitch += pitch_delta;
+        self.constrain();
+    }
+
+    fn step_pan(&mut self, right_delta: f32, forward_delta: f32) {
+        let forward = Vec3::new(-self.yaw.sin(), 0.0, -self.yaw.cos());
+        let right = Vec3::new(self.yaw.cos(), 0.0, -self.yaw.sin());
+        self.focus += right * right_delta + forward * forward_delta;
+        self.constrain();
+    }
+
+    fn step_zoom(&mut self, factor: f32) {
+        if factor.is_finite() && factor > 0.0 {
+            self.distance /= factor;
+            self.constrain();
+        }
     }
 
     pub fn apply(&self, transform: &mut Transform) {
@@ -66,7 +118,7 @@ impl OrbitCamera {
 
 fn apply_right_stick_orbit(orbit: &mut OrbitCamera, stick: Vec2, dt: f32) {
     orbit.yaw -= stick.x * 1.8 * dt;
-    orbit.pitch = (orbit.pitch - stick.y * 1.25 * dt).clamp(-0.15, 1.25);
+    orbit.pitch = (orbit.pitch - stick.y * 1.25 * dt).clamp(THREE_D_PITCH_MIN, THREE_D_PITCH_MAX);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -133,6 +185,15 @@ pub fn orbit_system(
             orbit.focus = Vec3::from_array(focus);
         }
         Some(crate::bridge::CameraCommand::Focus3d) => frame_selected(&cached, &mut orbit),
+        Some(crate::bridge::CameraCommand::Preset3d(preset)) => orbit.apply_preset(preset),
+        Some(crate::bridge::CameraCommand::Orbit3d {
+            yaw_delta,
+            pitch_delta,
+        }) => orbit.step_orbit(yaw_delta, pitch_delta),
+        Some(crate::bridge::CameraCommand::Pan3d { right, forward }) => {
+            orbit.step_pan(right * THREE_D_PAN_STEP, forward * THREE_D_PAN_STEP);
+        }
+        Some(crate::bridge::CameraCommand::Zoom3d { factor }) => orbit.step_zoom(factor),
         _ => {}
     }
 
@@ -169,7 +230,7 @@ pub fn orbit_system(
             &transform,
         );
         apply_orbit_pinch(&mut pinch_events, pointer_on_canvas, &mut orbit);
-        orbit.clamp_focus();
+        orbit.constrain();
         orbit.apply(&mut transform);
         publish_axis_gizmo(&transform);
     }
@@ -190,10 +251,10 @@ fn apply_orbit_keyboard(
             orbit.yaw -= 1.4 * dt;
         }
         if keyboard.pressed(KeyCode::ArrowUp) {
-            orbit.pitch = (orbit.pitch + 1.0 * dt).clamp(-0.15, 1.25);
+            orbit.pitch = (orbit.pitch + 1.0 * dt).clamp(THREE_D_PITCH_MIN, THREE_D_PITCH_MAX);
         }
         if keyboard.pressed(KeyCode::ArrowDown) {
-            orbit.pitch = (orbit.pitch - 1.0 * dt).clamp(-0.15, 1.25);
+            orbit.pitch = (orbit.pitch - 1.0 * dt).clamp(THREE_D_PITCH_MIN, THREE_D_PITCH_MAX);
         }
     } else {
         let mut pan = Vec3::ZERO;
@@ -223,7 +284,8 @@ fn apply_orbit_keyboard(
         zoom -= 1.0;
     }
     if zoom.abs() > f32::EPSILON {
-        orbit.distance = (orbit.distance * (-zoom * 1.6 * dt).exp()).clamp(6.0, 24.0);
+        orbit.distance = (orbit.distance * (-zoom * 1.6 * dt).exp())
+            .clamp(THREE_D_DISTANCE_MIN, THREE_D_DISTANCE_MAX);
     }
     if keyboard.just_pressed(KeyCode::Home) {
         orbit.reset();
@@ -245,7 +307,8 @@ fn apply_orbit_gamepad(
     }
     let zoom = pad.right_trigger() - pad.left_trigger();
     if zoom.abs() > 0.01 {
-        orbit.distance = (orbit.distance * (-zoom * 1.8 * dt).exp()).clamp(6.0, 24.0);
+        orbit.distance = (orbit.distance * (-zoom * 1.8 * dt).exp())
+            .clamp(THREE_D_DISTANCE_MIN, THREE_D_DISTANCE_MAX);
     }
     if pad.just_pressed(PadButton::Cross) {
         frame_selected(cached, orbit);
@@ -265,7 +328,7 @@ fn apply_orbit_mouse_drag(
         && delta.length_squared() > 0.0
     {
         orbit.yaw -= delta.x * 0.006;
-        orbit.pitch = (orbit.pitch + delta.y * 0.005).clamp(-0.15, 1.25);
+        orbit.pitch = (orbit.pitch + delta.y * 0.005).clamp(THREE_D_PITCH_MIN, THREE_D_PITCH_MAX);
     }
 }
 
@@ -304,8 +367,8 @@ fn apply_orbit_wheel(
             continue;
         }
         if input::wheel_intent(event, keyboard) == input::WheelIntent::Zoom {
-            orbit.distance =
-                (orbit.distance / input::wheel_zoom_factor(event.y, event.unit)).clamp(6.0, 24.0);
+            orbit.distance = (orbit.distance / input::wheel_zoom_factor(event.y, event.unit))
+                .clamp(THREE_D_DISTANCE_MIN, THREE_D_DISTANCE_MAX);
         } else if event.x.abs() > f32::EPSILON || event.y.abs() > f32::EPSILON {
             let right = transform.right().as_vec3();
             let up = transform.up().as_vec3();
@@ -335,7 +398,8 @@ fn apply_orbit_pinch(
 }
 
 fn apply_orbit_pinch_delta(orbit: &mut OrbitCamera, delta: f32) {
-    orbit.distance = (orbit.distance / input::pinch_zoom_factor(delta)).clamp(6.0, 24.0);
+    orbit.distance = (orbit.distance / input::pinch_zoom_factor(delta))
+        .clamp(THREE_D_DISTANCE_MIN, THREE_D_DISTANCE_MAX);
 }
 
 fn publish_axis_gizmo(transform: &Transform) {
@@ -379,7 +443,9 @@ fn frame_selected(cached: &CachedProject, orbit: &mut OrbitCamera) {
     let center = (min + max) * 0.5;
     let spread = (max - min).length();
     orbit.focus = center;
-    orbit.distance = ((span.max(spread * 1.4)) * 2.2).clamp(6.0, 24.0);
+    orbit.distance =
+        ((span.max(spread * 1.4)) * 2.2).clamp(THREE_D_DISTANCE_MIN, THREE_D_DISTANCE_MAX);
+    orbit.constrain();
 }
 
 fn wheel_pan_focus_delta(delta: Vec2, right: Vec3, up: Vec3, scale: f32) -> Vec3 {
@@ -396,7 +462,11 @@ fn model_span(model: &DeviceModel) -> f32 {
         | DeviceModel::HeatExchanger { size, .. }
         | DeviceModel::ControlCabinet { size, .. }
         | DeviceModel::FireHydrant { size, .. }
-        | DeviceModel::Turnstile { size, .. } => size[0].max(size[1]).max(size[2]),
+        | DeviceModel::Turnstile { size, .. }
+        | DeviceModel::AirCurtain { size, .. }
+        | DeviceModel::PrecisionAc { size, .. }
+        | DeviceModel::WaterTank { size, .. }
+        | DeviceModel::Transformer { size, .. } => size[0].max(size[1]).max(size[2]),
         DeviceModel::Duct { length, .. } | DeviceModel::Pipe { length, .. } => *length,
         DeviceModel::Valve { size, .. }
         | DeviceModel::SmokeDetector { size, .. }
@@ -408,10 +478,11 @@ fn model_span(model: &DeviceModel) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        OrbitCamera, THREE_D_FOCUS_MAX_HEIGHT, THREE_D_FOCUS_MIN_HEIGHT, THREE_D_ROOM_SIZE,
+        OrbitCamera, THREE_D_DISTANCE_MAX, THREE_D_DISTANCE_MIN, THREE_D_FOCUS_MAX_HEIGHT,
+        THREE_D_FOCUS_MIN_HEIGHT, THREE_D_PITCH_MAX, THREE_D_PITCH_MIN, THREE_D_ROOM_SIZE,
         apply_orbit_pinch_delta, apply_right_stick_orbit, view_orbit_intent, wheel_pan_focus_delta,
     };
-    use bevy::prelude::{Vec2, Vec3};
+    use bevy::prelude::{Transform, Vec2, Vec3};
 
     #[test]
     fn right_stick_matches_look_direction() {
@@ -490,5 +561,42 @@ mod tests {
                 horizontal_limit
             )
         );
+    }
+
+    #[test]
+    fn orbit_never_dips_below_the_room_floor() {
+        let mut orbit = OrbitCamera::default();
+        orbit.pitch = -20.0;
+        orbit.distance = 100.0;
+        orbit.constrain();
+        assert_eq!(orbit.pitch, THREE_D_PITCH_MIN);
+        assert_eq!(orbit.distance, THREE_D_DISTANCE_MAX);
+
+        let mut transform = Transform::default();
+        orbit.apply(&mut transform);
+        assert!(
+            transform.translation.y > orbit.focus.y,
+            "camera must stay above its ground focus"
+        );
+
+        orbit.pitch = 20.0;
+        orbit.distance = 0.01;
+        orbit.constrain();
+        assert_eq!(orbit.pitch, THREE_D_PITCH_MAX);
+        assert_eq!(orbit.distance, THREE_D_DISTANCE_MIN);
+    }
+
+    #[test]
+    fn camera_presets_and_steps_stay_safe() {
+        let mut orbit = OrbitCamera::default();
+        orbit.apply_preset(crate::bridge::CameraPreset3D::Top);
+        assert!(orbit.pitch <= THREE_D_PITCH_MAX);
+        assert!(orbit.distance >= THREE_D_DISTANCE_MIN);
+        assert!(orbit.distance <= THREE_D_DISTANCE_MAX);
+
+        orbit.step_orbit(0.0, -100.0);
+        assert_eq!(orbit.pitch, THREE_D_PITCH_MIN);
+        orbit.step_pan(100.0, -100.0);
+        assert!(orbit.focus.x.abs() <= THREE_D_ROOM_SIZE * 0.5 - 4.0);
     }
 }

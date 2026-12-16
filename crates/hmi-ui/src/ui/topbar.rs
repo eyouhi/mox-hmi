@@ -100,64 +100,72 @@ pub fn Topbar() -> Element {
             }
 
             div { class: "toolbar-group",
-                button {
-                    class: "toolbar-button toolbar-button-composer",
-                    "data-testid": "station-composer-open",
-                    title: "生成或打开 {STATION_PAGE_COUNT} 个专业：每个专业含 2D 工艺页与配套 3D 机房",
-                    onclick: move |_| {
-                        if let Err(error) = bridge::open_station_pages() {
-                            bridge::set_notice(NoticeLevel::Error, error);
-                        }
-                    },
-                    "专业页面"
+                div { class: "toolbar-cluster",
+                    button {
+                        class: "toolbar-button toolbar-button-composer",
+                        "data-testid": "station-composer-open",
+                        title: "生成或打开 {STATION_PAGE_COUNT} 个专业：每个专业含 2D 工艺页与配套 3D 机房",
+                        onclick: move |_| {
+                            if let Err(error) = bridge::open_station_pages() {
+                                bridge::set_notice(NoticeLevel::Error, error);
+                            }
+                        },
+                        "专业页面"
+                    }
+                    button {
+                        class: "toolbar-button toolbar-button-quiet",
+                        "data-testid": "guide-button",
+                        title: "操作指引 F1",
+                        aria_keyshortcuts: "F1",
+                        onclick: move |_| bridge::set_guide_open(true),
+                        "操作指引"
+                    }
                 }
-                button {
-                    class: "toolbar-button toolbar-button-quiet",
-                    "data-testid": "guide-button",
-                    title: "操作指引 F1",
-                    aria_keyshortcuts: "F1",
-                    onclick: move |_| bridge::set_guide_open(true),
-                    "操作指引"
+                span { class: "toolbar-divider", aria_hidden: "true" }
+                div { class: "toolbar-cluster",
+                    button {
+                        class: "toolbar-button",
+                        "data-testid": "undo-button",
+                        disabled: !can_undo,
+                        title: "撤销 Ctrl+Z",
+                        onclick: move |_| {
+                            bridge::undo();
+                        },
+                        "撤销"
+                    }
+                    button {
+                        class: "toolbar-button",
+                        "data-testid": "redo-button",
+                        disabled: !can_redo,
+                        title: "重做 Ctrl+Shift+Z",
+                        onclick: move |_| {
+                            bridge::redo();
+                        },
+                        "重做"
+                    }
                 }
-                button {
-                    class: "toolbar-button",
-                    "data-testid": "undo-button",
-                    disabled: !can_undo,
-                    title: "撤销 Ctrl+Z",
-                    onclick: move |_| {
-                        bridge::undo();
-                    },
-                    "撤销"
-                }
-                button {
-                    class: "toolbar-button",
-                    "data-testid": "redo-button",
-                    disabled: !can_redo,
-                    title: "重做 Ctrl+Shift+Z",
-                    onclick: move |_| {
-                        bridge::redo();
-                    },
-                    "重做"
-                }
-                button {
-                    class: "toolbar-button",
-                    "data-testid": "import-button",
-                    onclick: move |_| request_import(),
-                    "导入"
-                }
-                button {
-                    class: "toolbar-button",
-                    "data-testid": "export-button",
-                    onclick: move |_| {
-                        let result = bridge::export_json().and_then(|json| {
-                            download_json(&bridge::export_download_name(), &json)
-                        });
-                        match result {
-                            Ok(()) => bridge::set_notice(NoticeLevel::Info, "工程已导出"),
-                            Err(error) => report_error(error),
-                        }
-                    },
-                    "导出"
+                span { class: "toolbar-divider", aria_hidden: "true" }
+                div { class: "toolbar-cluster",
+                    button {
+                        class: "toolbar-button",
+                        "data-testid": "import-button",
+                        onclick: move |_| request_import(),
+                        "导入"
+                    }
+                    button {
+                        class: "toolbar-button",
+                        "data-testid": "export-button",
+                        onclick: move |_| {
+                            let result = bridge::export_json().and_then(|json| {
+                                download_json(&bridge::export_download_name(), &json)
+                            });
+                            match result {
+                                Ok(()) => bridge::set_notice(NoticeLevel::Info, "工程已导出"),
+                                Err(error) => report_error(error),
+                            }
+                        },
+                        "导出"
+                    }
                 }
             }
 

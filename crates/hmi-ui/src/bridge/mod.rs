@@ -45,9 +45,10 @@ mod ui_state;
 pub use camera::{
     align_selected_3d, axis_gizmo_3d, camera_command, camera_command_revision,
     camera_reset_revision, clear_scene_labels_3d, request_camera_focus_2d, request_camera_focus_3d,
-    request_camera_view_2d, request_camera_view_3d, reset_camera_3d, reset_camera_view,
-    set_axis_gizmo_3d, set_scene_labels_3d, set_view_center_2d, set_view_focus_3d, set_zoom_2d,
-    view_center_2d, view_focus_3d, zoom_2d,
+    request_camera_orbit_3d, request_camera_pan_3d, request_camera_preset_3d,
+    request_camera_view_2d, request_camera_view_3d, request_camera_zoom_3d, reset_camera_3d,
+    reset_camera_view, set_axis_gizmo_3d, set_scene_labels_3d, set_view_center_2d,
+    set_view_focus_3d, set_zoom_2d, view_center_2d, view_focus_3d, zoom_2d,
 };
 pub use drawing::{apply_backdrop_style, draw_freehand_stroke, draw_panel_rect, draw_text_at};
 pub use init::{
@@ -86,10 +87,10 @@ pub use status::{
 };
 pub use tags::{invoke_button_action, resume_tag, tick_tags, write_tag};
 pub use types::{
-    AxisGizmo3D, CameraCommand, CanvasTool, ControllerTuningHud, DeleteFxEffect, DeleteFxTarget,
-    EngineStatus, GamepadMenuHud, GamepadMenuItemHud, GamepadStatus, GuideScrollRequest,
-    GuideSection, Notice, NoticeLevel, PALETTE_2D, PALETTE_3D, PaletteEntry, SaveStatus,
-    SceneLabel3D, WorkspaceMode, palette_entries_for_screen,
+    AxisGizmo3D, CameraCommand, CameraPreset3D, CanvasTool, ControllerTuningHud, DeleteFxEffect,
+    DeleteFxTarget, EngineStatus, GamepadMenuHud, GamepadMenuItemHud, GamepadStatus,
+    GuideScrollRequest, GuideSection, Notice, NoticeLevel, PALETTE_2D, PALETTE_3D, PaletteEntry,
+    SaveStatus, SceneLabel3D, WorkspaceMode, palette_entries_for_screen,
 };
 pub use ui_state::{
     PanelLayout, active_screen, canvas_tool, cycle_guide_section, focus_mode, guide_open,
@@ -561,5 +562,27 @@ mod tests {
             assert!(PALETTE_2D.iter().any(|entry| entry.kind == kind), "{kind}");
             assert!(PALETTE_3D.iter().any(|entry| entry.kind == kind), "{kind}");
         }
+    }
+
+    #[test]
+    fn three_d_palette_includes_extended_equipment() {
+        for kind in ["air-curtain", "precision-ac", "water-tank", "transformer"] {
+            assert!(PALETTE_3D.iter().any(|entry| entry.kind == kind), "{kind}");
+        }
+        assert!(
+            PALETTE_3D.len() >= 18,
+            "3D equipment library should expose at least 18 models"
+        );
+    }
+
+    #[test]
+    fn two_d_palette_includes_extended_equipment() {
+        for kind in ["air-curtain", "precision-ac", "water-tank", "transformer"] {
+            assert!(PALETTE_2D.iter().any(|entry| entry.kind == kind), "{kind}");
+        }
+        assert!(
+            PALETTE_2D.len() >= 24,
+            "2D widget library should expose at least 24 items"
+        );
     }
 }

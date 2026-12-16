@@ -450,7 +450,11 @@ fn tuning_params_3d(node: &DeviceNode) -> Vec<TuningParam> {
         | DeviceModel::HeatExchanger { size, .. }
         | DeviceModel::ControlCabinet { size, .. }
         | DeviceModel::FireHydrant { size, .. }
-        | DeviceModel::Turnstile { size, .. } => {
+        | DeviceModel::Turnstile { size, .. }
+        | DeviceModel::AirCurtain { size, .. }
+        | DeviceModel::PrecisionAc { size, .. }
+        | DeviceModel::WaterTank { size, .. }
+        | DeviceModel::Transformer { size, .. } => {
             for (axis, label) in ["宽", "高", "深"].into_iter().enumerate() {
                 params.push(TuningParam {
                     field: TuningField::ModelSize(axis),
@@ -522,7 +526,11 @@ fn apply_3d(node: &mut DeviceNode, field: TuningField, delta: f32) {
             | DeviceModel::HeatExchanger { size, .. }
             | DeviceModel::ControlCabinet { size, .. }
             | DeviceModel::FireHydrant { size, .. }
-            | DeviceModel::Turnstile { size, .. } => {
+            | DeviceModel::Turnstile { size, .. }
+            | DeviceModel::AirCurtain { size, .. }
+            | DeviceModel::PrecisionAc { size, .. }
+            | DeviceModel::WaterTank { size, .. }
+            | DeviceModel::Transformer { size, .. } => {
                 size[axis] = round3((size[axis] + delta).max(0.01));
             }
             _ => {}

@@ -87,6 +87,18 @@ fn bas_demo_covers_the_required_tags_and_equipment() {
     for predicate in predicates {
         assert!(nodes.iter().any(|node| predicate(&node.model)));
     }
+    for predicate in [
+        (|model: &DeviceModel| matches!(model, DeviceModel::AirCurtain { .. }))
+            as fn(&DeviceModel) -> bool,
+        |model: &DeviceModel| matches!(model, DeviceModel::PrecisionAc { .. }),
+        |model: &DeviceModel| matches!(model, DeviceModel::WaterTank { .. }),
+        |model: &DeviceModel| matches!(model, DeviceModel::Transformer { .. }),
+    ] {
+        assert!(
+            nodes.iter().any(|node| predicate(&node.model)),
+            "demo 3D scene should include the expanded equipment library"
+        );
+    }
 }
 
 #[test]

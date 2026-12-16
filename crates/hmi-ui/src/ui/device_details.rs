@@ -50,6 +50,10 @@ enum DeviceGlyph {
     ManualCallPoint,
     FireHydrant,
     Turnstile,
+    AirCurtain,
+    PrecisionAc,
+    WaterTank,
+    Transformer,
     Glb,
     Panel,
     Label,
@@ -344,6 +348,10 @@ fn glyph_for_equipment(equipment: &EquipmentKind) -> DeviceGlyph {
         EquipmentKind::ManualCallPoint => DeviceGlyph::ManualCallPoint,
         EquipmentKind::FireHydrant => DeviceGlyph::FireHydrant,
         EquipmentKind::Turnstile => DeviceGlyph::Turnstile,
+        EquipmentKind::AirCurtain => DeviceGlyph::AirCurtain,
+        EquipmentKind::PrecisionAc => DeviceGlyph::PrecisionAc,
+        EquipmentKind::WaterTank => DeviceGlyph::WaterTank,
+        EquipmentKind::Transformer => DeviceGlyph::Transformer,
     }
 }
 
@@ -364,6 +372,10 @@ fn describe_model(model: &DeviceModel) -> (&'static str, DeviceGlyph) {
         DeviceModel::ManualCallPoint { .. } => ("3D 手动报警按钮", DeviceGlyph::ManualCallPoint),
         DeviceModel::FireHydrant { .. } => ("3D 消火栓", DeviceGlyph::FireHydrant),
         DeviceModel::Turnstile { .. } => ("3D 闸机", DeviceGlyph::Turnstile),
+        DeviceModel::AirCurtain { .. } => ("3D 风幕机", DeviceGlyph::AirCurtain),
+        DeviceModel::PrecisionAc { .. } => ("3D 精密空调", DeviceGlyph::PrecisionAc),
+        DeviceModel::WaterTank { .. } => ("3D 不锈钢水箱", DeviceGlyph::WaterTank),
+        DeviceModel::Transformer { .. } => ("3D 干式变压器", DeviceGlyph::Transformer),
         DeviceModel::Glb { .. } => ("3D 外部模型", DeviceGlyph::Glb),
     }
 }
@@ -463,6 +475,30 @@ fn glyph_icon(glyph: DeviceGlyph) -> Element {
             path { class: "is-soft", d: "M7.5 10.5 L12 13 L7.5 15.5 Z" }
             path { class: "is-soft", d: "M16.5 10.5 L12 13 L16.5 15.5 Z" }
             path { d: "M12 6.6 V2.8 M10.2 4.5 L12 2.7 L13.8 4.5" }
+        },
+        DeviceGlyph::AirCurtain => rsx! {
+            rect { x: "2.5", y: "5.5", width: "19", height: "7", rx: "1.8" }
+            path { d: "M5 12.5 V17.5 M9.5 12.5 V18.5 M14.5 12.5 V18.5 M19 12.5 V17.5" }
+            path { d: "M6 8.5 H18" }
+            circle { class: "is-fill", cx: "18.5", cy: "8.5", r: "0.8" }
+        },
+        DeviceGlyph::PrecisionAc => rsx! {
+            rect { x: "5", y: "2.5", width: "14", height: "19", rx: "1.8" }
+            circle { cx: "12", cy: "6.3", r: "2.2" }
+            path { d: "M8 11 H16 M8 13 H16 M8 15 H16 M8 17 H16" }
+            path { d: "M8 19.3 H12.5" }
+        },
+        DeviceGlyph::WaterTank => rsx! {
+            rect { x: "3.5", y: "7", width: "17", height: "9", rx: "4.5" }
+            path { d: "M7.5 7 V16.5 M16.5 7 V16.5" }
+            path { d: "M6 19.5 V21 M18 19.5 V21" }
+            path { d: "M12 4.2 V2.7 M10.3 3.4 H13.7" }
+        },
+        DeviceGlyph::Transformer => rsx! {
+            rect { x: "3", y: "5", width: "18", height: "14", rx: "1.5" }
+            path { d: "M8 5 V19 M16 5 V19 M3 9 H21 M3 15 H21" }
+            path { d: "M9.5 3 V5 M14.5 3 V5 M12 2.5 V5" }
+            path { d: "M7 21 H17" }
         },
         DeviceGlyph::Glb => rsx! {
             path { d: "M12 2.8 L20 7.4 V16.6 L12 21.2 L4 16.6 V7.4 Z" }

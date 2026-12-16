@@ -547,7 +547,7 @@ pub fn bas_demo() -> ProjectDocument {
             [0.0, 1.4, 0.0],
             DeviceModel::Ahu {
                 size: [4.0, 2.8, 2.2],
-                color: HexColor("#23434d".into()),
+                color: HexColor("#2c6077".into()),
             },
             vec![text_format("bas.ahu.supply_temp"), fan_on()],
         ),
@@ -557,7 +557,7 @@ pub fn bas_demo() -> ProjectDocument {
             [-4.2, 1.0, 1.0],
             DeviceModel::Fan {
                 size: [1.8, 1.8, 1.8],
-                color: HexColor("#31505a".into()),
+                color: HexColor("#3e7080".into()),
             },
             vec![
                 fan_on(),
@@ -570,7 +570,7 @@ pub fn bas_demo() -> ProjectDocument {
             [4.2, 1.0, 1.0],
             DeviceModel::Fan {
                 size: [1.8, 1.8, 1.8],
-                color: HexColor("#31505a".into()),
+                color: HexColor("#3e7080".into()),
             },
             vec![pump_on()],
         ),
@@ -580,7 +580,7 @@ pub fn bas_demo() -> ProjectDocument {
             [-2.0, 0.55, 3.0],
             DeviceModel::Pump {
                 size: [1.4, 1.1, 1.4],
-                color: HexColor("#31505a".into()),
+                color: HexColor("#376c7d".into()),
             },
             vec![
                 pump_on(),
@@ -597,7 +597,7 @@ pub fn bas_demo() -> ProjectDocument {
             [2.0, 0.55, 3.0],
             DeviceModel::Pump {
                 size: [1.4, 1.1, 1.4],
-                color: HexColor("#31505a".into()),
+                color: HexColor("#376c7d".into()),
             },
             vec![pump_on()],
         ),
@@ -608,7 +608,7 @@ pub fn bas_demo() -> ProjectDocument {
             DeviceModel::Duct {
                 length: 3.6,
                 diameter: 0.55,
-                color: HexColor("#24434f".into()),
+                color: HexColor("#315c70".into()),
             },
             vec![],
         ),
@@ -619,7 +619,7 @@ pub fn bas_demo() -> ProjectDocument {
             DeviceModel::Duct {
                 length: 3.0,
                 diameter: 0.55,
-                color: HexColor("#24434f".into()),
+                color: HexColor("#315c70".into()),
             },
             vec![],
         ),
@@ -630,7 +630,7 @@ pub fn bas_demo() -> ProjectDocument {
             DeviceModel::Pipe {
                 length: 4.0,
                 diameter: 0.18,
-                color: HexColor("#2d6d77".into()),
+                color: HexColor("#367785".into()),
             },
             vec![],
         ),
@@ -641,7 +641,7 @@ pub fn bas_demo() -> ProjectDocument {
             DeviceModel::Pipe {
                 length: 3.0,
                 diameter: 0.18,
-                color: HexColor("#2d6d77".into()),
+                color: HexColor("#367785".into()),
             },
             vec![],
         ),
@@ -651,7 +651,7 @@ pub fn bas_demo() -> ProjectDocument {
             [0.0, 1.9, -1.4],
             DeviceModel::Valve {
                 size: 0.7,
-                color: HexColor("#31505a".into()),
+                color: HexColor("#48788a".into()),
             },
             vec![],
         ),
@@ -661,7 +661,7 @@ pub fn bas_demo() -> ProjectDocument {
             [0.0, 1.9, 1.4],
             DeviceModel::Valve {
                 size: 0.7,
-                color: HexColor("#31505a".into()),
+                color: HexColor("#48788a".into()),
             },
             vec![valve_progress()],
         ),
@@ -671,7 +671,7 @@ pub fn bas_demo() -> ProjectDocument {
             [0.0, 0.9, 1.9],
             DeviceModel::Valve {
                 size: 0.7,
-                color: HexColor("#31505a".into()),
+                color: HexColor("#48788a".into()),
             },
             vec![valve_progress()],
         ),
@@ -681,7 +681,7 @@ pub fn bas_demo() -> ProjectDocument {
             [-4.4, 1.0, -2.8],
             DeviceModel::Chiller {
                 size: [3.2, 2.0, 2.2],
-                color: HexColor("#23434d".into()),
+                color: HexColor("#315d7a".into()),
             },
             vec![
                 pump_on(),
@@ -694,7 +694,7 @@ pub fn bas_demo() -> ProjectDocument {
             [6.3, 1.6, 2.5],
             DeviceModel::CoolingTower {
                 size: [2.2, 3.2, 2.2],
-                color: HexColor("#264850".into()),
+                color: HexColor("#356977".into()),
             },
             vec![
                 fan_on(),
@@ -707,7 +707,7 @@ pub fn bas_demo() -> ProjectDocument {
             [1.5, 0.8, 6.5],
             DeviceModel::HeatExchanger {
                 size: [2.4, 1.6, 1.2],
-                color: HexColor("#31505a".into()),
+                color: HexColor("#3c6a7c".into()),
             },
             vec![pump_on()],
         ),
@@ -717,9 +717,58 @@ pub fn bas_demo() -> ProjectDocument {
             [-7.4, 1.0, -4.2],
             DeviceModel::ControlCabinet {
                 size: [1.4, 2.0, 0.9],
-                color: HexColor("#2b4a54".into()),
+                color: HexColor("#3b5f73".into()),
             },
             vec![],
+        ),
+        device(
+            "node.3d.precision_ac",
+            "精密空调 PAC-01",
+            [-7.6, 1.25, 1.8],
+            DeviceModel::PrecisionAc {
+                size: [1.4, 2.4, 0.85],
+                color: HexColor("#3d6f86".into()),
+            },
+            vec![
+                pump_on(),
+                rotation_range("bas.supply_fan.freq", 0.0, 50.0, 0.0, 10.0),
+            ],
+        ),
+        device(
+            "node.3d.air_curtain",
+            "风幕机 AC-01",
+            [-0.6, 2.9, -2.4],
+            DeviceModel::AirCurtain {
+                size: [3.2, 0.42, 0.48],
+                color: HexColor("#356e82".into()),
+            },
+            vec![
+                fan_on(),
+                rotation_range("bas.supply_fan.freq", 0.0, 50.0, 0.0, 14.0),
+            ],
+        ),
+        device(
+            "node.3d.water_tank",
+            "水箱 WT-01",
+            [7.0, 1.0, -1.8],
+            DeviceModel::WaterTank {
+                size: [3.0, 1.8, 1.5],
+                color: HexColor("#8da6b4".into()),
+            },
+            vec![],
+        ),
+        device(
+            "node.3d.transformer",
+            "变压器 TR-01",
+            [6.8, 1.15, -4.8],
+            DeviceModel::Transformer {
+                size: [2.6, 2.2, 1.6],
+                color: HexColor("#4a6480".into()),
+            },
+            vec![
+                pump_on(),
+                rotation_range("bas.supply_fan.freq", 0.0, 50.0, 0.0, 10.0),
+            ],
         ),
     ];
 

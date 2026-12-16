@@ -50,6 +50,31 @@ pub fn request_camera_focus_3d() {
     *CAMERA_COMMAND_REVISION.write() += 1;
 }
 
+pub fn request_camera_preset_3d(preset: CameraPreset3D) {
+    *CAMERA_COMMAND.write() = Some(CameraCommand::Preset3d(preset));
+    *CAMERA_COMMAND_REVISION.write() += 1;
+}
+
+pub fn request_camera_orbit_3d(yaw_delta: f32, pitch_delta: f32) {
+    *CAMERA_COMMAND.write() = Some(CameraCommand::Orbit3d {
+        yaw_delta,
+        pitch_delta,
+    });
+    *CAMERA_COMMAND_REVISION.write() += 1;
+}
+
+pub fn request_camera_pan_3d(right: f32, forward: f32) {
+    *CAMERA_COMMAND.write() = Some(CameraCommand::Pan3d { right, forward });
+    *CAMERA_COMMAND_REVISION.write() += 1;
+}
+
+pub fn request_camera_zoom_3d(factor: f32) {
+    if factor.is_finite() && factor > 0.0 {
+        *CAMERA_COMMAND.write() = Some(CameraCommand::Zoom3d { factor });
+        *CAMERA_COMMAND_REVISION.write() += 1;
+    }
+}
+
 pub fn camera_command_revision() -> u64 {
     *CAMERA_COMMAND_REVISION.read()
 }

@@ -1,4 +1,4 @@
-use crate::bridge::{self, EngineStatus, SaveStatus};
+use crate::bridge::{self, EngineStatus};
 use dioxus::prelude::*;
 
 #[component]
@@ -38,11 +38,7 @@ pub fn StatusBar() -> Element {
             .unwrap_or_else(|| "未选择".to_string())
     };
     let zoom = bridge::zoom_2d() * 100.0;
-    let save = match bridge::SAVE_STATUS() {
-        SaveStatus::Saved => "已保存",
-        SaveStatus::Pending => "保存中",
-        SaveStatus::Failed => "保存失败",
-    };
+    let is_three_d = kind == "3D";
     let engine_error = match bridge::ENGINE_STATUS() {
         EngineStatus::Failed(error) => Some(error),
         _ => None,
@@ -64,16 +60,16 @@ pub fn StatusBar() -> Element {
             }
             div { class: "status-spacer" }
             div { class: "status-item",
-                span { class: "status-label", "缩放" }
-                span { class: "status-value numeric", "data-testid": "zoom-value", "{zoom:.0}%" }
+                span { class: "status-label", if is_three_d { "视角" } else { "缩放" } }
+                span {
+                    class: "status-value numeric",
+                    "data-testid": "zoom-value",
+                    if is_three_d { "安全轨道" } else { "{zoom:.0}%" }
+                }
             }
             div { class: "status-item",
                 span { class: "status-label", "Tag" }
                 span { class: "status-value", "仿真 4 Hz" }
-            }
-            div { class: "status-item",
-                span { class: "status-label", "保存" }
-                span { class: "status-value", role: "status", aria_live: "polite", "{save}" }
             }
             if let Some(error) = engine_error {
                 div { class: "status-item is-error", role: "alert",

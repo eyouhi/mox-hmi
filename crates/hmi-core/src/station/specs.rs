@@ -335,13 +335,6 @@ pub(super) const SCENE_LAYOUTS: [&[SceneDeviceSpec]; STATION_PAGE_COUNT] = [
             0.0,
         ),
         scene(
-            "fan.return",
-            "EF-01 回风机",
-            SceneKind::Fan,
-            [4.8, 0.75, -2.2],
-            0.0,
-        ),
-        scene(
             "chiller",
             "CH-01 冷水机组",
             SceneKind::Chiller,
@@ -368,6 +361,13 @@ pub(super) const SCENE_LAYOUTS: [&[SceneDeviceSpec]; STATION_PAGE_COUNT] = [
             "CP-01 环控控制柜",
             SceneKind::ControlCabinet,
             [5.2, 1.0, 1.9],
+            0.0,
+        ),
+        scene(
+            "precision_ac",
+            "PAC-01 机房精密空调",
+            SceneKind::PrecisionAc,
+            [-6.6, 1.2, 1.8],
             0.0,
         ),
     ],
@@ -539,6 +539,13 @@ pub(super) const SCENE_LAYOUTS: [&[SceneDeviceSpec]; STATION_PAGE_COUNT] = [
             [4.2, 1.2, 2.6],
             0.0,
         ),
+        scene(
+            "air_curtain",
+            "AC-01 出入口风幕机",
+            SceneKind::AirCurtain,
+            [-3.5, 2.7, 2.4],
+            0.0,
+        ),
     ],
     &[
         scene(
@@ -651,6 +658,13 @@ pub(super) const SCENE_LAYOUTS: [&[SceneDeviceSpec]; STATION_PAGE_COUNT] = [
             0.0,
         ),
         scene("pipe", "冷冻水主管", SceneKind::Pipe, [0.0, 1.2, 2.9], 0.0),
+        scene(
+            "water_tank",
+            "WT-01 不锈钢水箱",
+            SceneKind::WaterTank,
+            [5.2, 1.0, 2.2],
+            0.0,
+        ),
     ],
     &[
         scene(
@@ -918,6 +932,13 @@ pub(super) const SCENE_LAYOUTS: [&[SceneDeviceSpec]; STATION_PAGE_COUNT] = [
             [0.0, 1.0, 2.5],
             0.0,
         ),
+        scene(
+            "transformer",
+            "TR-01 干式变压器",
+            SceneKind::Transformer,
+            [-3.2, 1.2, 2.2],
+            0.0,
+        ),
     ],
     &[
         scene(
@@ -1168,6 +1189,13 @@ pub(super) const SCENE_LAYOUTS: [&[SceneDeviceSpec]; STATION_PAGE_COUNT] = [
             "SC-01 车站计算机",
             SceneKind::ControlCabinet,
             [4.8, 1.0, -2.4],
+            0.0,
+        ),
+        scene(
+            "air_curtain",
+            "AC-01 站厅风幕机",
+            SceneKind::AirCurtain,
+            [0.0, 2.7, -3.0],
             0.0,
         ),
     ],

@@ -158,12 +158,57 @@ fn complex_equipment_models_use_snake_case_tags() {
         (
             DeviceModel::ControlCabinet {
                 size: [1.2, 2.0, 0.8],
-                color,
+                color: color.clone(),
             },
             "\"type\":\"control_cabinet\"",
         ),
+        (
+            DeviceModel::AirCurtain {
+                size: [3.2, 0.42, 0.48],
+                color: color.clone(),
+            },
+            "\"type\":\"air_curtain\"",
+        ),
+        (
+            DeviceModel::PrecisionAc {
+                size: [1.4, 2.4, 0.85],
+                color: color.clone(),
+            },
+            "\"type\":\"precision_ac\"",
+        ),
+        (
+            DeviceModel::WaterTank {
+                size: [3.0, 1.8, 1.5],
+                color: color.clone(),
+            },
+            "\"type\":\"water_tank\"",
+        ),
+        (
+            DeviceModel::Transformer {
+                size: [2.6, 2.2, 1.6],
+                color,
+            },
+            "\"type\":\"transformer\"",
+        ),
     ] {
         let json = serde_json::to_string(&model).unwrap();
+        assert!(json.contains(expected), "missing {expected} in {json}");
+    }
+}
+
+#[test]
+fn extended_equipment_symbols_use_snake_case_tags() {
+    for (equipment, expected) in [
+        (EquipmentKind::AirCurtain, "\"equipment\":\"air_curtain\""),
+        (EquipmentKind::PrecisionAc, "\"equipment\":\"precision_ac\""),
+        (EquipmentKind::WaterTank, "\"equipment\":\"water_tank\""),
+        (EquipmentKind::Transformer, "\"equipment\":\"transformer\""),
+    ] {
+        let widget = Widget2D::EquipmentSymbol {
+            equipment,
+            label: "DEV-01".into(),
+        };
+        let json = serde_json::to_string(&widget).unwrap();
         assert!(json.contains(expected), "missing {expected} in {json}");
     }
 }

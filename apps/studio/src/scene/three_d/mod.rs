@@ -21,6 +21,7 @@ use piping::{spawn_duct_3d, spawn_pipe_3d, spawn_valve};
 use pump::spawn_pump;
 use room::spawn_room;
 use std::collections::{HashMap, HashSet};
+use utility::{spawn_air_curtain, spawn_precision_ac, spawn_transformer, spawn_water_tank};
 
 pub(crate) const THREE_D_ROOM_SIZE: f32 = 32.0;
 
@@ -110,6 +111,7 @@ mod kit;
 mod piping;
 mod pump;
 mod room;
+mod utility;
 
 /// 增量同步 3D 机房画面：房间与未变化的设备保持不动，只重建新增或内容变化的设备。
 ///
@@ -217,15 +219,17 @@ pub(crate) fn spawn_device(
     });
 
     let ring_material = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.18, 0.95, 0.87),
-        emissive: LinearRgba::rgb(0.05, 0.8, 0.72),
+        base_color: Color::srgb(0.32, 1.0, 0.91),
+        emissive: LinearRgba::rgb(0.08, 0.95, 0.82),
         unlit: true,
         ..default()
     });
+    let (_, half) = super::three_d_edit::device_local_bounds(&node.model);
+    let ring_radius = (half.x.max(half.z) * 0.82).clamp(0.35, 2.6);
     let ring = commands
         .spawn((
             HmiScreenContent,
-            Mesh3d(meshes.add(Torus::new(0.36, 0.43))),
+            Mesh3d(meshes.add(Torus::new(ring_radius, ring_radius + 0.065))),
             MeshMaterial3d(ring_material),
             Transform::from_xyz(node.position[0], 0.025, node.position[2]),
             Visibility::Hidden,
@@ -318,6 +322,18 @@ pub(super) fn spawn_procedural_parts(
         DeviceModel::Turnstile { size, color } => {
             spawn_turnstile(parent, meshes, materials, node, *size, color, visual)
         }
+        DeviceModel::AirCurtain { size, color } => {
+            spawn_air_curtain(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::PrecisionAc { size, color } => {
+            spawn_precision_ac(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::WaterTank { size, color } => {
+            spawn_water_tank(parent, meshes, materials, node, *size, color, visual)
+        }
+        DeviceModel::Transformer { size, color } => {
+            spawn_transformer(parent, meshes, materials, node, *size, color, visual)
+        }
         DeviceModel::Glb { path } => spawn_glb(parent, meshes, materials, asset_server, node, path),
     }
 }
@@ -332,7 +348,11 @@ fn label_height(model: &DeviceModel) -> f32 {
         | DeviceModel::HeatExchanger { size, .. }
         | DeviceModel::ControlCabinet { size, .. }
         | DeviceModel::FireHydrant { size, .. }
-        | DeviceModel::Turnstile { size, .. } => size[1],
+        | DeviceModel::Turnstile { size, .. }
+        | DeviceModel::AirCurtain { size, .. }
+        | DeviceModel::PrecisionAc { size, .. }
+        | DeviceModel::WaterTank { size, .. }
+        | DeviceModel::Transformer { size, .. } => size[1],
         DeviceModel::Duct { diameter, .. } | DeviceModel::Pipe { diameter, .. } => *diameter,
         DeviceModel::Valve { size, .. }
         | DeviceModel::SmokeDetector { size, .. }
@@ -527,6 +547,95 @@ mod tests {
         }
     }
 
+    fn utility_node(id: &str, model: DeviceModel) -> DeviceNode {
+        DeviceNode {
+            id: id.to_string(),
+            name: id.to_string(),
+            position: [0.0, 1.0, 0.0],
+            rotation_deg: [0.0; 3],
+            scale: [1.0; 3],
+            visible: true,
+            locked: false,
+            label: None,
+            model,
+            bindings: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn utility_models_spawn_detailed_procedural_geometry() {
+        let mut app = App::new();
+        app.add_plugins(AssetPlugin::default());
+        app.init_asset::<WorldAsset>();
+        IoTaskPool::get_or_init(TaskPool::default);
+        let asset_server = app.world().resource::<AssetServer>().clone();
+        let mut meshes = Assets::<Mesh>::default();
+        let mut materials = Assets::<StandardMaterial>::default();
+        let mut index = ThreeDVisualIndex::default();
+        let color = HexColor("#3d6f86".into());
+        let nodes = vec![
+            utility_node(
+                "air",
+                DeviceModel::AirCurtain {
+                    size: [3.2, 0.42, 0.48],
+                    color: color.clone(),
+                },
+            ),
+            utility_node(
+                "precision",
+                DeviceModel::PrecisionAc {
+                    size: [1.4, 2.4, 0.85],
+                    color: color.clone(),
+                },
+            ),
+            utility_node(
+                "tank",
+                DeviceModel::WaterTank {
+                    size: [3.0, 1.8, 1.5],
+                    color: color.clone(),
+                },
+            ),
+            utility_node(
+                "transformer",
+                DeviceModel::Transformer {
+                    size: [2.6, 2.2, 1.6],
+                    color,
+                },
+            ),
+        ];
+        {
+            let world = app.world_mut();
+            let mut commands = world.commands();
+            for node in &nodes {
+                let visual = spawn_device(
+                    &mut commands,
+                    &mut meshes,
+                    &mut materials,
+                    &asset_server,
+                    node,
+                )
+                .expect("utility model must use procedural geometry");
+                assert!(
+                    !visual.materials.is_empty(),
+                    "{} must expose a recolorable body material",
+                    node.id
+                );
+                index.nodes.insert(node.id.clone(), visual);
+            }
+        }
+        app.world_mut().flush();
+
+        assert_eq!(index.nodes.len(), 4);
+        assert_eq!(index.nodes["air"].rotors.len(), 2);
+        assert_eq!(index.nodes["precision"].rotors.len(), 1);
+        assert!(index.nodes["tank"].rotors.is_empty());
+        assert_eq!(index.nodes["transformer"].rotors.len(), 2);
+        assert!(
+            app.world().entities().count_spawned() > 120,
+            "new equipment models should contain multi-part geometry"
+        );
+    }
+
     #[test]
     fn patch_three_d_screen_rebuilds_only_changed_devices() {
         let mut app = App::new();
@@ -545,7 +654,7 @@ mod tests {
             valve_node("c", 4.0),
         ];
         let created = {
-            let mut world = app.world_mut();
+            let world = app.world_mut();
             let mut commands = world.commands();
             patch_three_d_screen(
                 &mut commands,
@@ -573,7 +682,7 @@ mod tests {
             valve_node("d", 6.0),
         ];
         let changed = {
-            let mut world = app.world_mut();
+            let world = app.world_mut();
             let mut commands = world.commands();
             patch_three_d_screen(
                 &mut commands,

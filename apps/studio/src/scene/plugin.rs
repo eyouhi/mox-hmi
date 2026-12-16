@@ -171,8 +171,8 @@ fn setup_cameras(mut commands: Commands) {
                 ..default()
             },
             AmbientLight {
-                color: Color::srgb(0.68, 0.82, 0.88),
-                brightness: 82.0,
+                color: Color::srgb(0.69, 0.83, 0.92),
+                brightness: 112.0,
                 ..default()
             },
             Tonemapping::AgX,
@@ -562,6 +562,8 @@ fn publish_labels_3d(
         Some(Screen::ThreeD { nodes, .. }) => nodes.len(),
         _ => 0,
     };
+    let edit_mode = crate::bridge::WORKSPACE_MODE() == crate::bridge::WorkspaceMode::Edit;
+    let selected = crate::bridge::selected_nodes();
     let mut next = Vec::new();
     for (label, transform, visibility) in &labels {
         let anchor = transform.translation() + label.offset;
@@ -591,7 +593,11 @@ fn publish_labels_3d(
             top_pct,
             point_left_pct,
             point_top_pct,
-            visible: visibility.get() && on_screen,
+            // 编辑态只给当前选中设备显示空间标签，避免十几块标签同时压住模型；
+            // 运行态保留全部设备标签，值班人员无需逐个点选即可读取关键数据。
+            visible: visibility.get()
+                && on_screen
+                && (!edit_mode || selected.iter().any(|id| id == &label.node_id)),
         });
     }
     if next.len() < expected {

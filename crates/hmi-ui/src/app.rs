@@ -2,6 +2,7 @@ use crate::bridge::{self, EngineStatus, NoticeLevel, WorkspaceMode};
 use crate::ui::{
     ai_control::AiControlPanel,
     axis_gizmo::AxisGizmo3D,
+    camera_dock::CameraDock3D,
     common::{Chevron, chevron_icon},
     controller_tuning::ControllerTuningHud,
     device_details::DeviceDetails,
@@ -267,7 +268,9 @@ pub fn App() -> Element {
                 class: "viewport-shell",
                 tabindex: "-1",
                 aria_label: "主画布",
-                div { class: "canvas-stage", "data-testid": "canvas-stage",
+                div {
+                    class: if is_three_d { "canvas-stage is-three-d" } else { "canvas-stage" },
+                    "data-testid": "canvas-stage",
                     {canvas_element(screen_loading() || engine_starting)}
                     p { id: "canvas-help", class: "sr-only",
                         if cfg!(target_arch = "wasm32") {
@@ -298,6 +301,7 @@ pub fn App() -> Element {
                     if !run_mode {
                         if is_three_d {
                             AxisGizmo3D {}
+                            CameraDock3D {}
                         }
                         div { class: "canvas-hint-bar", "data-testid": "canvas-hints",
                             BestViewButton {}

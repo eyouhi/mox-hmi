@@ -6,12 +6,23 @@ pub enum WorkspaceMode {
     Run,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CameraPreset3D {
+    Overview,
+    Top,
+    Front,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum CameraCommand {
     View2d { center: [f32; 2], zoom: f32 },
     Focus2d,
     View3d { focus: [f32; 3] },
     Focus3d,
+    Preset3d(CameraPreset3D),
+    Orbit3d { yaw_delta: f32, pitch_delta: f32 },
+    Pan3d { right: f32, forward: f32 },
+    Zoom3d { factor: f32 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -206,6 +217,22 @@ pub const PALETTE_2D: &[PaletteEntry] = &[
         kind: "turnstile",
         label: "闸机",
     },
+    PaletteEntry {
+        kind: "air-curtain",
+        label: "风幕机",
+    },
+    PaletteEntry {
+        kind: "precision-ac",
+        label: "精密空调",
+    },
+    PaletteEntry {
+        kind: "water-tank",
+        label: "不锈钢水箱",
+    },
+    PaletteEntry {
+        kind: "transformer",
+        label: "干式变压器",
+    },
 ];
 
 pub const PALETTE_3D: &[PaletteEntry] = &[
@@ -264,6 +291,22 @@ pub const PALETTE_3D: &[PaletteEntry] = &[
     PaletteEntry {
         kind: "turnstile",
         label: "闸机",
+    },
+    PaletteEntry {
+        kind: "air-curtain",
+        label: "风幕机",
+    },
+    PaletteEntry {
+        kind: "precision-ac",
+        label: "精密空调",
+    },
+    PaletteEntry {
+        kind: "water-tank",
+        label: "不锈钢水箱",
+    },
+    PaletteEntry {
+        kind: "transformer",
+        label: "干式变压器",
     },
 ];
 

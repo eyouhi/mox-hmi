@@ -47,7 +47,11 @@ pub(super) fn builtin_glb_path(model: &DeviceModel) -> Option<&'static str> {
         DeviceModel::ManualCallPoint { .. } => "models/manual_call_point.glb",
         DeviceModel::FireHydrant { .. } => "models/fire_hydrant.glb",
         DeviceModel::Turnstile { .. } => "models/turnstile.glb",
-        DeviceModel::Glb { .. } => return None,
+        DeviceModel::AirCurtain { .. }
+        | DeviceModel::PrecisionAc { .. }
+        | DeviceModel::WaterTank { .. }
+        | DeviceModel::Transformer { .. }
+        | DeviceModel::Glb { .. } => return None,
     })
 }
 
@@ -106,7 +110,11 @@ pub(super) fn builtin_fit(model: &DeviceModel) -> Option<GlbFit> {
             length / 3.0,
             *length,
         ),
-        DeviceModel::Glb { .. } => return None,
+        DeviceModel::AirCurtain { .. }
+        | DeviceModel::PrecisionAc { .. }
+        | DeviceModel::WaterTank { .. }
+        | DeviceModel::Transformer { .. }
+        | DeviceModel::Glb { .. } => return None,
     };
     Some(GlbFit {
         scale,
@@ -130,7 +138,11 @@ fn model_color(model: &DeviceModel) -> Option<&HexColor> {
         | DeviceModel::SmokeDetector { color, .. }
         | DeviceModel::ManualCallPoint { color, .. }
         | DeviceModel::FireHydrant { color, .. }
-        | DeviceModel::Turnstile { color, .. } => color,
+        | DeviceModel::Turnstile { color, .. }
+        | DeviceModel::AirCurtain { color, .. }
+        | DeviceModel::PrecisionAc { color, .. }
+        | DeviceModel::WaterTank { color, .. }
+        | DeviceModel::Transformer { color, .. } => color,
         DeviceModel::Glb { .. } => return None,
     })
 }

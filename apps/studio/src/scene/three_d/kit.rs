@@ -38,21 +38,21 @@ pub(super) struct PartKit {
 impl PartKit {
     pub(super) fn new(materials: &mut Assets<StandardMaterial>) -> Self {
         Self {
-            steel: metal_material(materials, Color::srgb(0.55, 0.67, 0.69)),
-            dark: standard_material(materials, Color::srgb(0.035, 0.09, 0.105)),
-            trim: standard_material(materials, Color::srgb(0.09, 0.23, 0.26)),
-            accent: metal_material(materials, Color::srgb(0.24, 0.58, 0.6)),
-            rubber: matte_material(materials, Color::srgb(0.03, 0.045, 0.05)),
-            copper: metal_material(materials, Color::srgb(0.78, 0.47, 0.26)),
-            blade: metal_material(materials, Color::srgb(0.2, 0.62, 0.64)),
+            steel: metal_material(materials, Color::srgb(0.64, 0.75, 0.8)),
+            dark: standard_material(materials, Color::srgb(0.045, 0.085, 0.115)),
+            trim: standard_material(materials, Color::srgb(0.1, 0.24, 0.3)),
+            accent: metal_material(materials, Color::srgb(0.3, 0.67, 0.69)),
+            rubber: matte_material(materials, Color::srgb(0.035, 0.05, 0.065)),
+            copper: metal_material(materials, Color::srgb(0.86, 0.55, 0.31)),
+            blade: metal_material(materials, Color::srgb(0.28, 0.72, 0.75)),
             glass: glass_material(materials, Color::srgb(0.75, 0.92, 0.95), 0.35),
-            screen: glow_material(materials, Color::srgb(0.12, 0.78, 0.72), 1.6),
+            screen: glow_material(materials, Color::srgb(0.22, 0.88, 0.82), 1.9),
             water: glass_material(materials, Color::srgb(0.1, 0.55, 0.75), 0.6),
-            led_green: glow_material(materials, Color::srgb(0.2, 0.95, 0.75), 2.2),
-            led_amber: glow_material(materials, Color::srgb(0.98, 0.7, 0.2), 2.2),
-            led_blue: glow_material(materials, Color::srgb(0.3, 0.75, 1.0), 2.2),
-            led_red: glow_material(materials, Color::srgb(1.0, 0.24, 0.22), 2.2),
-            warning: standard_material(materials, Color::srgb(0.9, 0.72, 0.16)),
+            led_green: glow_material(materials, Color::srgb(0.24, 0.97, 0.78), 2.5),
+            led_amber: glow_material(materials, Color::srgb(1.0, 0.73, 0.24), 2.5),
+            led_blue: glow_material(materials, Color::srgb(0.34, 0.78, 1.0), 2.5),
+            led_red: glow_material(materials, Color::srgb(1.0, 0.28, 0.27), 2.5),
+            warning: standard_material(materials, Color::srgb(0.96, 0.74, 0.2)),
         }
     }
 }

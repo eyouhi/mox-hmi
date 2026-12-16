@@ -6,10 +6,10 @@ pub(super) fn spawn_room(
     materials: &mut Assets<StandardMaterial>,
 ) {
     let floor = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.018, 0.045, 0.057),
-        metallic: 0.18,
-        perceptual_roughness: 0.82,
-        reflectance: 0.3,
+        base_color: Color::srgb(0.028, 0.062, 0.082),
+        metallic: 0.22,
+        perceptual_roughness: 0.72,
+        reflectance: 0.42,
         ..default()
     });
     commands.spawn((
@@ -28,24 +28,41 @@ pub(super) fn spawn_room(
 
     // 地面网格与检修环让空机房也有尺度感。它们贴在地面上，不参与拾取，也不遮挡设备。
     let grid_minor = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.16, 0.46, 0.52, 0.2),
-        emissive: LinearRgba::rgb(0.005, 0.025, 0.032),
+        base_color: Color::srgba(0.2, 0.52, 0.62, 0.2),
+        emissive: LinearRgba::rgb(0.006, 0.03, 0.04),
         alpha_mode: AlphaMode::Blend,
         unlit: true,
         ..default()
     });
     let grid_major = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.24, 0.72, 0.72, 0.3),
-        emissive: LinearRgba::rgb(0.01, 0.045, 0.048),
+        base_color: Color::srgba(0.28, 0.78, 0.78, 0.34),
+        emissive: LinearRgba::rgb(0.012, 0.055, 0.06),
         alpha_mode: AlphaMode::Blend,
         unlit: true,
         ..default()
     });
     let inlay = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.045, 0.17, 0.19),
-        emissive: LinearRgba::rgb(0.035, 0.16, 0.16),
-        metallic: 0.45,
-        perceptual_roughness: 0.38,
+        base_color: Color::srgb(0.055, 0.21, 0.25),
+        emissive: LinearRgba::rgb(0.045, 0.19, 0.2),
+        metallic: 0.5,
+        perceptual_roughness: 0.32,
+        ..default()
+    });
+    // 设备安全作业区：可见边界让拖动范围始终可预期，避免把设备拖出平台。
+    let safe_edge = materials.add(StandardMaterial {
+        base_color: Color::srgba(0.96, 0.7, 0.3, 0.86),
+        emissive: LinearRgba::rgb(0.22, 0.11, 0.025),
+        metallic: 0.35,
+        perceptual_roughness: 0.34,
+        alpha_mode: AlphaMode::Blend,
+        ..default()
+    });
+    let safe_corner = materials.add(StandardMaterial {
+        base_color: Color::srgba(0.36, 0.9, 0.86, 0.92),
+        emissive: LinearRgba::rgb(0.04, 0.2, 0.18),
+        metallic: 0.4,
+        perceptual_roughness: 0.3,
+        alpha_mode: AlphaMode::Blend,
         ..default()
     });
 
@@ -100,12 +117,63 @@ pub(super) fn spawn_room(
         ));
     }
 
+    let safe_half = 13.5;
+    let safe_span = safe_half * 2.0;
+    for (size, translation) in [
+        (
+            Vec3::new(safe_span, 0.018, 0.06),
+            Vec3::new(0.0, -0.002, -safe_half),
+        ),
+        (
+            Vec3::new(safe_span, 0.018, 0.06),
+            Vec3::new(0.0, -0.002, safe_half),
+        ),
+        (
+            Vec3::new(0.06, 0.018, safe_span),
+            Vec3::new(-safe_half, -0.002, 0.0),
+        ),
+        (
+            Vec3::new(0.06, 0.018, safe_span),
+            Vec3::new(safe_half, -0.002, 0.0),
+        ),
+    ] {
+        commands.spawn((
+            HmiScreenContent,
+            Mesh3d(meshes.add(Cuboid::from_size(size))),
+            MeshMaterial3d(safe_edge.clone()),
+            Transform::from_translation(translation),
+            Pickable::IGNORE,
+        ));
+    }
+    for sx in [-1.0_f32, 1.0] {
+        for sz in [-1.0_f32, 1.0] {
+            for (size, position) in [
+                (
+                    Vec3::new(1.5, 0.024, 0.11),
+                    Vec3::new(sx * (safe_half - 0.75), 0.002, sz * safe_half),
+                ),
+                (
+                    Vec3::new(0.11, 0.024, 1.5),
+                    Vec3::new(sx * safe_half, 0.002, sz * (safe_half - 0.75)),
+                ),
+            ] {
+                commands.spawn((
+                    HmiScreenContent,
+                    Mesh3d(meshes.add(Cuboid::from_size(size))),
+                    MeshMaterial3d(safe_corner.clone()),
+                    Transform::from_translation(position),
+                    Pickable::IGNORE,
+                ));
+            }
+        }
+    }
+
     // 暖白主光负责体积和阴影，冷青补光勾出金属边缘，两盏点光提供细微环境色。
     commands.spawn((
         HmiScreenContent,
         DirectionalLight {
             color: Color::srgb(0.92, 0.95, 1.0),
-            illuminance: 7_800.0,
+            illuminance: 10_200.0,
             shadow_maps_enabled: true,
             ..default()
         },
@@ -115,7 +183,7 @@ pub(super) fn spawn_room(
         HmiScreenContent,
         DirectionalLight {
             color: Color::srgb(0.42, 0.78, 0.92),
-            illuminance: 2_100.0,
+            illuminance: 3_200.0,
             shadow_maps_enabled: false,
             ..default()
         },
@@ -125,7 +193,7 @@ pub(super) fn spawn_room(
         HmiScreenContent,
         PointLight {
             color: Color::srgb(0.26, 0.86, 0.94),
-            intensity: 85_000.0,
+            intensity: 112_000.0,
             range: 20.0,
             shadow_maps_enabled: false,
             ..default()
@@ -136,7 +204,7 @@ pub(super) fn spawn_room(
         HmiScreenContent,
         PointLight {
             color: Color::srgb(1.0, 0.68, 0.34),
-            intensity: 38_000.0,
+            intensity: 54_000.0,
             range: 16.0,
             shadow_maps_enabled: false,
             ..default()

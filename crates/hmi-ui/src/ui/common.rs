@@ -81,6 +81,10 @@ pub fn model_label(model: &DeviceModel) -> &'static str {
         DeviceModel::ManualCallPoint { .. } => "3D ManualCallPoint",
         DeviceModel::FireHydrant { .. } => "3D FireHydrant",
         DeviceModel::Turnstile { .. } => "3D Turnstile",
+        DeviceModel::AirCurtain { .. } => "3D AirCurtain",
+        DeviceModel::PrecisionAc { .. } => "3D PrecisionAc",
+        DeviceModel::WaterTank { .. } => "3D WaterTank",
+        DeviceModel::Transformer { .. } => "3D Transformer",
         DeviceModel::Glb { .. } => "3D GLB",
     }
 }

@@ -604,9 +604,35 @@ pub(super) fn scene_bindings(project: &ProjectDocument, kind: SceneKind) -> Vec<
         SceneKind::Turnstile => {
             bool_color_bindings(project, "afc.gate.in.open", "#2aa38f", "#173c3b")
         }
-        SceneKind::Duct | SceneKind::Pipe | SceneKind::ControlCabinet | SceneKind::FireHydrant => {
-            Vec::new()
+        SceneKind::AirCurtain => {
+            let mut bindings =
+                bool_color_bindings(project, "bas.supply_fan.run", "#2aa38f", "#173c3b");
+            bindings.extend(rotation_range_bindings(
+                project,
+                "bas.supply_fan.freq",
+                0.0,
+                50.0,
+                14.0,
+            ));
+            bindings
         }
+        SceneKind::PrecisionAc | SceneKind::Transformer => {
+            let mut bindings =
+                bool_color_bindings(project, "bas.chilled_pump.run", "#2b8f89", "#173b3d");
+            bindings.extend(rotation_range_bindings(
+                project,
+                "bas.supply_fan.freq",
+                0.0,
+                50.0,
+                10.0,
+            ));
+            bindings
+        }
+        SceneKind::Duct
+        | SceneKind::Pipe
+        | SceneKind::ControlCabinet
+        | SceneKind::FireHydrant
+        | SceneKind::WaterTank => Vec::new(),
     }
 }
 
@@ -614,45 +640,45 @@ pub(super) fn scene_model(kind: SceneKind) -> DeviceModel {
     match kind {
         SceneKind::Ahu => DeviceModel::Ahu {
             size: [3.6, 2.2, 2.0],
-            color: hx("#23434d"),
+            color: hx("#2c6077"),
         },
         SceneKind::Fan => DeviceModel::Fan {
             size: [1.5, 1.5, 1.5],
-            color: hx("#264850"),
+            color: hx("#3e7080"),
         },
         SceneKind::Pump => DeviceModel::Pump {
             size: [1.2, 1.0, 1.0],
-            color: hx("#31505a"),
+            color: hx("#376c7d"),
         },
         SceneKind::Duct => DeviceModel::Duct {
             length: 7.0,
             diameter: 0.75,
-            color: hx("#2d6d77"),
+            color: hx("#315c70"),
         },
         SceneKind::Pipe => DeviceModel::Pipe {
             length: 7.0,
             diameter: 0.28,
-            color: hx("#2d6d77"),
+            color: hx("#367785"),
         },
         SceneKind::Valve => DeviceModel::Valve {
             size: 0.7,
-            color: hx("#3b7683"),
+            color: hx("#48788a"),
         },
         SceneKind::Chiller => DeviceModel::Chiller {
             size: [3.2, 2.0, 2.2],
-            color: hx("#23434d"),
+            color: hx("#315d7a"),
         },
         SceneKind::CoolingTower => DeviceModel::CoolingTower {
             size: [2.2, 3.2, 2.2],
-            color: hx("#264850"),
+            color: hx("#356977"),
         },
         SceneKind::HeatExchanger => DeviceModel::HeatExchanger {
             size: [2.4, 1.6, 1.2],
-            color: hx("#31505a"),
+            color: hx("#3c6a7c"),
         },
         SceneKind::ControlCabinet => DeviceModel::ControlCabinet {
             size: [1.4, 2.0, 0.9],
-            color: hx("#2b4a54"),
+            color: hx("#3b5f73"),
         },
         SceneKind::SmokeDetector => DeviceModel::SmokeDetector {
             size: 0.34,
@@ -668,7 +694,23 @@ pub(super) fn scene_model(kind: SceneKind) -> DeviceModel {
         },
         SceneKind::Turnstile => DeviceModel::Turnstile {
             size: [1.6, 1.0, 1.0],
-            color: hx("#3b5a63"),
+            color: hx("#486a7a"),
+        },
+        SceneKind::AirCurtain => DeviceModel::AirCurtain {
+            size: [3.2, 0.42, 0.48],
+            color: hx("#2b6174"),
+        },
+        SceneKind::PrecisionAc => DeviceModel::PrecisionAc {
+            size: [1.4, 2.4, 0.85],
+            color: hx("#315d73"),
+        },
+        SceneKind::WaterTank => DeviceModel::WaterTank {
+            size: [3.0, 1.8, 1.5],
+            color: hx("#8da6b4"),
+        },
+        SceneKind::Transformer => DeviceModel::Transformer {
+            size: [2.6, 2.2, 1.6],
+            color: hx("#3d5870"),
         },
     }
 }

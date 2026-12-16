@@ -69,6 +69,10 @@ pub(super) fn equipment_value(equipment: EquipmentKind) -> &'static str {
         EquipmentKind::ManualCallPoint => "manual-call-point",
         EquipmentKind::FireHydrant => "fire-hydrant",
         EquipmentKind::Turnstile => "turnstile",
+        EquipmentKind::AirCurtain => "air-curtain",
+        EquipmentKind::PrecisionAc => "precision-ac",
+        EquipmentKind::WaterTank => "water-tank",
+        EquipmentKind::Transformer => "transformer",
     }
 }
 
@@ -103,6 +107,10 @@ pub(super) fn parse_equipment(value: &str) -> EquipmentKind {
         "manual-call-point" => EquipmentKind::ManualCallPoint,
         "fire-hydrant" => EquipmentKind::FireHydrant,
         "turnstile" => EquipmentKind::Turnstile,
+        "air-curtain" => EquipmentKind::AirCurtain,
+        "precision-ac" => EquipmentKind::PrecisionAc,
+        "water-tank" => EquipmentKind::WaterTank,
+        "transformer" => EquipmentKind::Transformer,
         _ => EquipmentKind::Fan,
     }
 }

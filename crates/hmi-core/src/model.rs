@@ -80,6 +80,10 @@ pub enum EquipmentKind {
     ManualCallPoint,
     FireHydrant,
     Turnstile,
+    AirCurtain,
+    PrecisionAc,
+    WaterTank,
+    Transformer,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -269,6 +273,26 @@ pub enum DeviceModel {
     },
     /// 检票闸机：size 为通道长（X）、高、两侧机箱总宽（Z）。
     Turnstile {
+        size: [f32; 3],
+        color: HexColor,
+    },
+    /// 风幕机：size 为宽、高、深。
+    AirCurtain {
+        size: [f32; 3],
+        color: HexColor,
+    },
+    /// 机房精密空调：size 为宽、高、深。
+    PrecisionAc {
+        size: [f32; 3],
+        color: HexColor,
+    },
+    /// 卧式不锈钢水箱：size 为宽、高、深。
+    WaterTank {
+        size: [f32; 3],
+        color: HexColor,
+    },
+    /// 干式变压器：size 为宽、高、深。
+    Transformer {
         size: [f32; 3],
         color: HexColor,
     },

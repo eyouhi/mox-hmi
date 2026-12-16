@@ -97,7 +97,11 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                         let node = node.clone();
                         move |(axis, value): (usize, f32)| {
                             let mut node = (*node).clone();
-                            node.position[display_axis_to_scene(axis)] = value;
+                            let scene_axis = display_axis_to_scene(axis);
+                            node.position[scene_axis] = match scene_axis {
+                                1 => value.clamp(0.1, 7.0),
+                                _ => value.clamp(-13.5, 13.5),
+                            };
                             update_3d(&screen_id, node);
                         }
                     },
@@ -187,7 +191,11 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                     | DeviceModel::HeatExchanger { size, color }
                     | DeviceModel::ControlCabinet { size, color }
                     | DeviceModel::FireHydrant { size, color }
-                    | DeviceModel::Turnstile { size, color } => {
+                    | DeviceModel::Turnstile { size, color }
+                    | DeviceModel::AirCurtain { size, color }
+                    | DeviceModel::PrecisionAc { size, color }
+                    | DeviceModel::WaterTank { size, color }
+                    | DeviceModel::Transformer { size, color } => {
                         let variant = match &node.model {
                             DeviceModel::Ahu { .. } => "Ahu",
                             DeviceModel::Fan { .. } => "Fan",
@@ -198,6 +206,10 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                             DeviceModel::ControlCabinet { .. } => "ControlCabinet",
                             DeviceModel::FireHydrant { .. } => "FireHydrant",
                             DeviceModel::Turnstile { .. } => "Turnstile",
+                            DeviceModel::AirCurtain { .. } => "AirCurtain",
+                            DeviceModel::PrecisionAc { .. } => "PrecisionAc",
+                            DeviceModel::WaterTank { .. } => "WaterTank",
+                            DeviceModel::Transformer { .. } => "Transformer",
                             _ => "Device",
                         };
                         rsx! {
@@ -220,7 +232,11 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                                             | DeviceModel::HeatExchanger { size, .. }
                                             | DeviceModel::ControlCabinet { size, .. }
                                             | DeviceModel::FireHydrant { size, .. }
-                                            | DeviceModel::Turnstile { size, .. } => size[axis] = value.max(0.01),
+                                            | DeviceModel::Turnstile { size, .. }
+                                            | DeviceModel::AirCurtain { size, .. }
+                                            | DeviceModel::PrecisionAc { size, .. }
+                                            | DeviceModel::WaterTank { size, .. }
+                                            | DeviceModel::Transformer { size, .. } => size[axis] = value.max(0.01),
                                             _ => {}
                                         }
                                         update_3d(&screen_id, node);
@@ -245,7 +261,11 @@ pub(super) fn Inspector3D(screen_id: String, node: DeviceNode) -> Element {
                                             | DeviceModel::HeatExchanger { color, .. }
                                             | DeviceModel::ControlCabinet { color, .. }
                                             | DeviceModel::FireHydrant { color, .. }
-                                            | DeviceModel::Turnstile { color, .. } => *color = HexColor(value),
+                                            | DeviceModel::Turnstile { color, .. }
+                                            | DeviceModel::AirCurtain { color, .. }
+                                            | DeviceModel::PrecisionAc { color, .. }
+                                            | DeviceModel::WaterTank { color, .. }
+                                            | DeviceModel::Transformer { color, .. } => *color = HexColor(value),
                                             _ => {}
                                         }
                                         update_3d(&screen_id, node);

@@ -37,6 +37,10 @@ fn add_2d_palette_node(
         "fire-hydrant" => (100.0, 130.0, "消火栓"),
         "valve" => (90.0, 80.0, "阀门"),
         "turnstile" => (150.0, 96.0, "闸机"),
+        "air-curtain" => (280.0, 126.0, "风幕机"),
+        "precision-ac" => (186.0, 244.0, "精密空调"),
+        "water-tank" => (260.0, 178.0, "不锈钢水箱"),
+        "transformer" => (230.0, 212.0, "干式变压器"),
         _ => (180.0, 120.0, "新设备"),
     };
     let placement = next_2d_placement(nodes, view_center_2d(), width, height);
@@ -143,6 +147,22 @@ fn add_2d_palette_node(
             equipment: EquipmentKind::Turnstile,
             label: "AGM-01".to_string(),
         },
+        "air-curtain" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::AirCurtain,
+            label: "AC-01".to_string(),
+        },
+        "precision-ac" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::PrecisionAc,
+            label: "PAC-01".to_string(),
+        },
+        "water-tank" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::WaterTank,
+            label: "WT-01".to_string(),
+        },
+        "transformer" => Widget2D::EquipmentSymbol {
+            equipment: EquipmentKind::Transformer,
+            label: "TR-01".to_string(),
+        },
         _ => Widget2D::EquipmentSymbol {
             equipment: EquipmentKind::Fan,
             label: "新设备".to_string(),
@@ -182,7 +202,7 @@ fn add_3d_palette_node(
             1.4,
             DeviceModel::Ahu {
                 size: [4.0, 2.8, 2.2],
-                color: HexColor("#23434d".to_string()),
+                color: HexColor("#2c6077".to_string()),
             },
         ),
         "fan" => (
@@ -190,7 +210,7 @@ fn add_3d_palette_node(
             1.0,
             DeviceModel::Fan {
                 size: [1.8, 1.8, 1.8],
-                color: HexColor("#31505a".to_string()),
+                color: HexColor("#3e7080".to_string()),
             },
         ),
         "pump" => (
@@ -198,7 +218,7 @@ fn add_3d_palette_node(
             0.55,
             DeviceModel::Pump {
                 size: [1.4, 1.1, 1.4],
-                color: HexColor("#31505a".to_string()),
+                color: HexColor("#376c7d".to_string()),
             },
         ),
         "duct" => (
@@ -207,7 +227,7 @@ fn add_3d_palette_node(
             DeviceModel::Duct {
                 length: 3.0,
                 diameter: 0.55,
-                color: HexColor("#24434f".to_string()),
+                color: HexColor("#315c70".to_string()),
             },
         ),
         "pipe-3d" => (
@@ -216,7 +236,7 @@ fn add_3d_palette_node(
             DeviceModel::Pipe {
                 length: 3.0,
                 diameter: 0.18,
-                color: HexColor("#2d6d77".to_string()),
+                color: HexColor("#367785".to_string()),
             },
         ),
         "chiller" => (
@@ -224,7 +244,7 @@ fn add_3d_palette_node(
             1.0,
             DeviceModel::Chiller {
                 size: [3.2, 2.0, 2.2],
-                color: HexColor("#23434d".to_string()),
+                color: HexColor("#315d7a".to_string()),
             },
         ),
         "cooling-tower" => (
@@ -232,7 +252,7 @@ fn add_3d_palette_node(
             1.6,
             DeviceModel::CoolingTower {
                 size: [2.2, 3.2, 2.2],
-                color: HexColor("#264850".to_string()),
+                color: HexColor("#356977".to_string()),
             },
         ),
         "heat-exchanger" => (
@@ -240,7 +260,7 @@ fn add_3d_palette_node(
             0.8,
             DeviceModel::HeatExchanger {
                 size: [2.4, 1.6, 1.2],
-                color: HexColor("#31505a".to_string()),
+                color: HexColor("#3c6a7c".to_string()),
             },
         ),
         "control-cabinet" => (
@@ -248,7 +268,7 @@ fn add_3d_palette_node(
             1.0,
             DeviceModel::ControlCabinet {
                 size: [1.4, 2.0, 0.9],
-                color: HexColor("#2b4a54".to_string()),
+                color: HexColor("#3b5f73".to_string()),
             },
         ),
         "smoke-detector" => (
@@ -280,7 +300,39 @@ fn add_3d_palette_node(
             0.5,
             DeviceModel::Turnstile {
                 size: [1.6, 1.0, 1.0],
-                color: HexColor("#3b5a63".to_string()),
+                color: HexColor("#486a7a".to_string()),
+            },
+        ),
+        "air-curtain" => (
+            "风幕机-新增",
+            2.8,
+            DeviceModel::AirCurtain {
+                size: [3.2, 0.42, 0.48],
+                color: HexColor("#356e82".to_string()),
+            },
+        ),
+        "precision-ac" => (
+            "精密空调-新增",
+            1.25,
+            DeviceModel::PrecisionAc {
+                size: [1.4, 2.4, 0.85],
+                color: HexColor("#3d6f86".to_string()),
+            },
+        ),
+        "water-tank" => (
+            "水箱-新增",
+            1.0,
+            DeviceModel::WaterTank {
+                size: [3.0, 1.8, 1.5],
+                color: HexColor("#8da6b4".to_string()),
+            },
+        ),
+        "transformer" => (
+            "变压器-新增",
+            1.15,
+            DeviceModel::Transformer {
+                size: [2.6, 2.2, 1.6],
+                color: HexColor("#4a6480".to_string()),
             },
         ),
         _ => (
@@ -288,7 +340,7 @@ fn add_3d_palette_node(
             1.0,
             DeviceModel::Valve {
                 size: 0.7,
-                color: HexColor("#31505a".to_string()),
+                color: HexColor("#48788a".to_string()),
             },
         ),
     };
@@ -431,7 +483,11 @@ pub(super) fn device_footprint_radius(model: &DeviceModel, scale: [f32; 3]) -> f
         | DeviceModel::HeatExchanger { size, .. }
         | DeviceModel::ControlCabinet { size, .. }
         | DeviceModel::FireHydrant { size, .. }
-        | DeviceModel::Turnstile { size, .. } => (size[0].abs() * sx, size[2].abs() * sz),
+        | DeviceModel::Turnstile { size, .. }
+        | DeviceModel::AirCurtain { size, .. }
+        | DeviceModel::PrecisionAc { size, .. }
+        | DeviceModel::WaterTank { size, .. }
+        | DeviceModel::Transformer { size, .. } => (size[0].abs() * sx, size[2].abs() * sz),
         DeviceModel::Duct {
             length, diameter, ..
         }

@@ -11,6 +11,9 @@ const STICK_SPEED: f32 = 2.4;
 const MARQUEE_DRAG_THRESHOLD: f32 = 6.0;
 const CENTER_PLANE_SNAP: f32 = 0.18;
 const SNAP_FEEDBACK_COOLDOWN_SECS: f64 = 0.07;
+const DEVICE_SAFE_HALF_EXTENT: f32 = 13.5;
+const DEVICE_MIN_HEIGHT: f32 = 0.1;
+const DEVICE_MAX_HEIGHT: f32 = 7.0;
 
 #[derive(Resource, Default)]
 pub struct ThreeDEditState {
@@ -45,14 +48,17 @@ impl PreviewMove {
     }
 
     fn translate(&mut self, delta: Vec3) {
+        let safe_delta =
+            clamped_group_delta(self.originals.iter().map(|node| node.position), delta);
         for (original, preview) in self.originals.iter().zip(self.previews.iter_mut()) {
-            preview.position = (Vec3::from_array(original.position) + delta).to_array();
+            preview.position = (Vec3::from_array(original.position) + safe_delta).to_array();
         }
     }
 
     fn translate_preview(&mut self, delta: Vec3) {
+        let safe_delta = clamped_group_delta(self.previews.iter().map(|node| node.position), delta);
         for preview in &mut self.previews {
-            preview.position = (Vec3::from_array(preview.position) + delta).to_array();
+            preview.position = (Vec3::from_array(preview.position) + safe_delta).to_array();
         }
     }
 
@@ -195,6 +201,7 @@ pub fn three_d_edit(
             let Some(screen_id) = cached.screen_id.clone() else {
                 return;
             };
+            let delta = clamped_group_delta(unlocked.iter().map(|node| node.position), delta);
             let commands = unlocked
                 .iter()
                 .map(|node| {
@@ -269,6 +276,7 @@ pub fn three_d_edit(
         let Some(screen_id) = cached.screen_id.clone() else {
             return;
         };
+        let dpad = clamped_group_delta(unlocked.iter().map(|node| node.position), dpad);
         let commands = unlocked
             .iter()
             .map(|node| {
@@ -687,6 +695,38 @@ fn finish_trackpad(state: &mut ThreeDEditState) {
     }
 }
 
+fn clamped_group_delta(positions: impl Iterator<Item = [f32; 3]>, delta: Vec3) -> Vec3 {
+    let mut min = [f32::INFINITY; 3];
+    let mut max = [f32::NEG_INFINITY; 3];
+    let mut any = false;
+    for position in positions {
+        any = true;
+        for axis in 0..3 {
+            min[axis] = min[axis].min(position[axis]);
+            max[axis] = max[axis].max(position[axis]);
+        }
+    }
+    if !any {
+        return delta;
+    }
+    let bounds = [
+        (-DEVICE_SAFE_HALF_EXTENT, DEVICE_SAFE_HALF_EXTENT),
+        (DEVICE_MIN_HEIGHT, DEVICE_MAX_HEIGHT),
+        (-DEVICE_SAFE_HALF_EXTENT, DEVICE_SAFE_HALF_EXTENT),
+    ];
+    let mut out = delta.to_array();
+    for axis in 0..3 {
+        let (lower, upper) = bounds[axis];
+        if min[axis] + out[axis] < lower {
+            out[axis] = lower - min[axis];
+        }
+        if max[axis] + out[axis] > upper {
+            out[axis] = upper - max[axis];
+        }
+    }
+    Vec3::from_array(out)
+}
+
 fn active_nodes(cached: &CachedProject) -> Option<&[DeviceNode]> {
     let project = cached.project.as_ref()?;
     let screen_id = cached.screen_id.as_ref()?;
@@ -849,7 +889,11 @@ pub(crate) fn device_local_bounds(model: &DeviceModel) -> (Vec3, Vec3) {
         | DeviceModel::HeatExchanger { size, .. }
         | DeviceModel::ControlCabinet { size, .. }
         | DeviceModel::FireHydrant { size, .. }
-        | DeviceModel::Turnstile { size, .. } => (Vec3::ZERO, Vec3::from_array(*size) * 0.5),
+        | DeviceModel::Turnstile { size, .. }
+        | DeviceModel::AirCurtain { size, .. }
+        | DeviceModel::PrecisionAc { size, .. }
+        | DeviceModel::WaterTank { size, .. }
+        | DeviceModel::Transformer { size, .. } => (Vec3::ZERO, Vec3::from_array(*size) * 0.5),
         DeviceModel::Duct {
             length, diameter, ..
         }
@@ -930,5 +974,30 @@ mod tests {
         assert!(!snap.x);
         assert!(!snap.z);
         assert_eq!(preview.previews[0].position, node.position);
+    }
+
+    #[test]
+    fn preview_stays_inside_safe_stage_bounds() {
+        let node = device("a", [0.0, 1.0, 0.0]);
+        let mut preview = PreviewMove::new("screen".to_string(), &[&node]).unwrap();
+        preview.translate(Vec3::new(40.0, -5.0, -40.0));
+        let position = preview.previews[0].position;
+        assert!((position[0] - 13.5).abs() < 1e-5);
+        assert!((position[1] - 0.1).abs() < 1e-5);
+        assert!((position[2] + 13.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn group_clamps_without_changing_spacing() {
+        let first = device("a", [12.0, 1.0, 0.0]);
+        let second = device("b", [14.0, 1.0, 2.0]);
+        let mut preview = PreviewMove::new("screen".to_string(), &[&first, &second]).unwrap();
+        preview.translate(Vec3::new(4.0, 0.0, 0.0));
+
+        assert_eq!(preview.previews[0].position, [11.5, 1.0, 0.0]);
+        assert_eq!(preview.previews[1].position, [13.5, 1.0, 2.0]);
+        let spacing = Vec3::from_array(preview.previews[1].position)
+            - Vec3::from_array(preview.previews[0].position);
+        assert!((spacing - Vec3::new(2.0, 0.0, 2.0)).length() < 1e-5);
     }
 }

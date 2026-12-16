@@ -303,7 +303,11 @@ fn validate_device_model(errors: &mut Vec<ValidationIssue>, path: &str, model: &
         | DeviceModel::HeatExchanger { size, color }
         | DeviceModel::ControlCabinet { size, color }
         | DeviceModel::FireHydrant { size, color }
-        | DeviceModel::Turnstile { size, color } => {
+        | DeviceModel::Turnstile { size, color }
+        | DeviceModel::AirCurtain { size, color }
+        | DeviceModel::PrecisionAc { size, color }
+        | DeviceModel::WaterTank { size, color }
+        | DeviceModel::Transformer { size, color } => {
             positive_vec(errors, path, *size);
             check_color(errors, path, color);
         }
